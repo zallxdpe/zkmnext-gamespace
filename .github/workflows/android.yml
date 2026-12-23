@@ -1,0 +1,92 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install required SDK packages
+        run: |
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+          yes | sdkmanager --licenses > /dev/null || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: Collect APKs
+        if: success()
+        run: |
+          set -e
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          find app/build/outputs/apk/release -name '*.apk' -exec cp {} "$GITHUB_WORKSPACE/out/" \;
+          cd "$GITHUB_WORKSPACE/out"
+          ls -l
+          for f in *.apk; do
+            echo "$f"
+            unzip -l "$f" | grep -E 'lib/' || true
+            ( aapt2 dump badging "$f" 2>/dev/null || "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$f" ) | grep -E 'package:|native-code' || true
+            sha256sum "$f" >> SHA256SUMS.txt
+          done
+          cat SHA256SUMS.txt
+
+      - name: Upload workflow artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fps-float-apk
+          path: |
+            out/*.apk
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish rolling release (apk-latest)
+        if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd "$GITHUB_WORKSPACE/out"
+          TAG=apk-latest
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "FPS Float & Texture Quality — APK terbaru" \
+              --notes "APK build otomatis saka branch main (commit ${GITHUB_SHA:0:7}). Support armeabi-v7a + arm64-v8a."
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" *.apk SHA256SUMS.txt --clobber
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json url,assets --jq '{url: .url, assets: [.assets[] | {name: .name, size: .size}]}'

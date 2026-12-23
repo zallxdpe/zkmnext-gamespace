@@ -1,5 +1,10 @@
-# Object file
 *.o
-
-# Ada Library Information
 *.ali
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml

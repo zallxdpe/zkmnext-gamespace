@@ -392,7 +392,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:lineSpacingExtra="2dp"
-                    android:text="• FPS melayang butuh izin \"Tampil ing ndhuwur aplikasi liya\" (overlay). Ora butuh root.\n• FPS diukur saka VSYNC layar (Choreographer); yen file sysfs measured_fps kebaca, angka saka driver sing dipakai (tandha SYS). Iki dudu FPS internal game.\n• Kualitas tekstur mbutuhake root utawa ADB; sawise diterapake game di-force-stop, bukak maneh game supaya efek.\n• Fitur iki gagal ing game sing mlaku native (Vulkan/GLES vendor), mung game sing nganggo ANGLE sing kena.\n• App mandhiri (kode asli, MIT). Ora afiliasi karo ZKMNEXT; mekanisme ANGLE miturut dokumentasi Android."
+                    android:text="• FPS melayang butuh izin &quot;Tampil ing ndhuwur aplikasi liya&quot; (overlay). Ora butuh root.\n• FPS diukur saka VSYNC layar (Choreographer); yen file sysfs measured_fps kebaca, angka saka driver sing dipakai (tandha SYS). Iki dudu FPS internal game.\n• Kualitas tekstur mbutuhake root utawa ADB; sawise diterapake game di-force-stop, bukak maneh game supaya efek.\n• Fitur iki gagal ing game sing mlaku native (Vulkan/GLES vendor), mung game sing nganggo ANGLE sing kena.\n• App mandhiri (kode asli, MIT). Ora afiliasi karo ZKMNEXT; mekanisme ANGLE miturut dokumentasi Android."
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
             </LinearLayout>

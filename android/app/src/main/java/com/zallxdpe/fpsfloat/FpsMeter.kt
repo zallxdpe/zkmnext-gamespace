@@ -7,10 +7,10 @@ import android.view.Display
 import java.io.File
 
 /**
- * Ngukur FPS ing layar:
- *  - Utamane VSYNC liwat Choreographer (cacah callback saben 500 ms).
- *  - Yen file sysfs `measured_fps` (Qualcomm sde-crtc) kebaca lan isine valid,
- *    angka saka driver sing dipakai (tandha "SYS").
+ * Mengukur FPS di layar:
+ *  - Utamakan VSYNC lewat Choreographer (hitung callback tiap 500 ms).
+ *  - Kalau file sysfs `measured_fps` (Qualcomm sde-crtc) terbaca dan nilainya valid,
+ *    angka dari driver itu yang dipakai (tanda "SYS").
  */
 class FpsMeter(private val context: Context, private val onSample: (Sample) -> Unit) {
     data class Sample(val fps: Double, val frameMs: Double, val hz: Float, val source: String)

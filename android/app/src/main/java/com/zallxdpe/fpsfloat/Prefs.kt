@@ -1,8 +1,9 @@
 package com.zallxdpe.fpsfloat
 
 import android.content.Context
+import org.json.JSONArray
 
-/** Panyimpenan setelan prasaja (SharedPreferences). */
+/** Penyimpanan setelan aplikasi (SharedPreferences). */
 class Prefs(context: Context) {
     private val sp = context.applicationContext
         .getSharedPreferences("fps_float_prefs", Context.MODE_PRIVATE)
@@ -11,11 +12,11 @@ class Prefs(context: Context) {
     fun isOverlayOn(): Boolean = sp.getBoolean("overlay_on", false)
     fun setOverlayOn(v: Boolean) = sp.edit().putBoolean("overlay_on", v).apply()
 
-    /** 0 = ringkas (FPS wae), 1 = lengkap (FPS, ms, Hz, sumber) */
+    /** 0 = ringkas (FPS saja), 1 = lengkap (FPS, ms, Hz, sumber) */
     fun style(): Int = sp.getInt("overlay_style", 0)
     fun setStyle(v: Int) = sp.edit().putInt("overlay_style", v).apply()
 
-    /** 0 = cilik, 1 = sedang, 2 = gedhe */
+    /** 0 = kecil, 1 = sedang, 2 = besar */
     fun size(): Int = sp.getInt("overlay_size", 1)
     fun setSize(v: Int) = sp.edit().putInt("overlay_size", v).apply()
 
@@ -37,7 +38,7 @@ class Prefs(context: Context) {
     fun texDistance(): Boolean = sp.getBoolean("tex_distance", false)
     fun setTexDistance(v: Boolean) = sp.edit().putBoolean("tex_distance", v).apply()
 
-    // --- Backup setelan global sadurunge diowahi ---
+    // --- Backup setelan global sebelum diubah ---
     fun backupValid(): Boolean = sp.getBoolean("angle_backup_valid", false)
     fun setBackupValid(v: Boolean) = sp.edit().putBoolean("angle_backup_valid", v).apply()
     fun backup(key: String): String = sp.getString("angle_backup_$key", "") ?: ""
@@ -51,4 +52,29 @@ class Prefs(context: Context) {
     }
     fun lastTexPkg(): String? = sp.getString("tex_last_pkg", null)
     fun setLastTexPkg(v: String?) = sp.edit().putString("tex_last_pkg", v).apply()
+
+    // --- Daftar game untuk Launch Game (urutan dipertahankan) ---
+    fun games(): List<String> {
+        val raw = sp.getString("launch_games", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { arr.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+
+    fun setGames(list: List<String>) {
+        sp.edit().putString("launch_games", JSONArray(list).toString()).apply()
+    }
+
+    fun addGame(pkg: String): Boolean {
+        val list = games().toMutableList()
+        if (list.contains(pkg)) return false
+        list.add(pkg)
+        setGames(list)
+        return true
+    }
+
+    fun removeGame(pkg: String) {
+        setGames(games().filter { it != pkg })
+    }
 }

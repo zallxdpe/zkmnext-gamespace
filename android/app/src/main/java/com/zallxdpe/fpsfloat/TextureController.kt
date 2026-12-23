@@ -7,19 +7,19 @@ import android.provider.Settings
  * "Kualitas Tekstur" per-game lewat override ANGLE resmi Android:
  *
  *  - Settings.Global `angle_gl_driver_selection_pkgs` + `angle_gl_driver_selection_values`
- *    milih game tartamtu supaya nganggo driver ANGLE.
+ *    memilih game tertentu supaya memakai driver ANGLE.
  *  - Settings.Global `angle_egl_features`
- *    daftar fitur ANGLE sing diwajibake, dipisah ':' kanggo saben game (urutane padha
- *    karo daftar pkgs).
+ *    daftar fitur ANGLE yang dipaksakan, dipisah ':' untuk tiap game (urutannya sama
+ *    dengan daftar pkgs).
  *
- * Nulis Settings.Global saka app butuh akses root (su). Yen ora root, app nyediakake
- * perintah `adb shell` kanggo dijalanke saka PC.
+ * Menulis Settings.Global dari aplikasi butuh akses root (su) atau Shizuku. Kalau tidak ada,
+ * aplikasi menyediakan perintah `adb shell` untuk dijalankan dari PC.
  *
- * Fitur ANGLE sing dipakai (kabeh jeneng asli saka google/angle include/platform/autogen/FeaturesVk_autogen.h):
- *   forceNearestFiltering       - kabeh sampling tekstur dadi nearest (kotak-kotak)
- *   forceNearestMipFiltering    - mipmap nganggo nearest (rada kasar ing jarak)
- *   forceNearest*               - wildcard kanggo loro ndhuwur mau
- *   forceTextureLodOffset1      - LOD diuntungake 1 tingkat (detail luwih cepet ilang)
+ * Fitur ANGLE yang dipakai (nama asli dari google/angle include/platform/autogen/FeaturesVk_autogen.h):
+ *   forceNearestFiltering       - semua sampling tekstur jadi nearest (kotak-kotak)
+ *   forceNearestMipFiltering    - mipmap pakai nearest (agak kasar di kejauhan)
+ *   forceNearest*               - wildcard untuk dua di atas
+ *   forceTextureLodOffset1      - LOD digeser 1 tingkat (detail lebih cepat hilang)
  */
 object TextureController {
     const val K_PKGS = "angle_gl_driver_selection_pkgs"
@@ -52,7 +52,7 @@ object TextureController {
         return Current(pkgs, vals, feats)
     }
 
-    /** Feature string ANGLE kanggo level + opsi tambahan; null tegese asli (tanpa override). */
+    /** Feature string ANGLE untuk level + opsi tambahan; null berarti asli (tanpa override). */
     fun buildFeatures(level: Int, sharp: Boolean, distance: Boolean): String? {
         if (level == LEVEL_ORIGINAL) return null
         val set = LinkedHashSet<String>()
@@ -71,7 +71,7 @@ object TextureController {
         }
         if (sharp) set.add("forceNearestFiltering")
         if (distance) set.add("forceTextureLodOffset1")
-        // Loro-lorone filter nearest -> ringkes dadi wildcard ANGLE (kurang byte, padha asile).
+        // Keduanya filter nearest -> ringkas jadi wildcard ANGLE (lebih pendek, hasil sama).
         if (set.contains("forceNearestFiltering") && set.contains("forceNearestMipFiltering")) {
             set.remove("forceNearestFiltering")
             set.remove("forceNearestMipFiltering")
@@ -121,6 +121,10 @@ object TextureController {
 
     data class ApplyResult(val ok: Boolean, val log: String, val features: String?)
 
+    private val NO_ACCESS_NOTE =
+        "[!] Belum ada akses root atau Shizuku. Izinkan Shizuku (atau aktifkan root), lalu coba lagi — " +
+            "atau salin perintah ADB untuk dijalankan dari PC.\n"
+
     fun apply(ctx: Context, pkg: String, level: Int, sharp: Boolean, distance: Boolean): ApplyResult {
         val prefs = Prefs(ctx)
         val features = buildFeatures(level, sharp, distance)
@@ -136,10 +140,13 @@ object TextureController {
         log.append("values  : ").append(next.values.joinToString(",")).append('\n')
         log.append("features: ").append(next.feats.joinToString(",")).append('\n')
 
-        if (!Shell.hasRoot()) {
-            log.append("\n[!] Akses root ora ana. Pencet \"Salin perintah ADB\" banjur jalanke saka PC.\n")
+        val mode = Shell.mode(ctx)
+        if (mode == Shell.Mode.NONE) {
+            log.append('\n').append(NO_ACCESS_NOTE)
             return ApplyResult(false, log.toString(), features)
         }
+        log.append("Akses   : ").append(if (mode == Shell.Mode.ROOT) "root (su)" else "Shizuku").append("\n\n")
+
         runCatching {
             if (!prefs.backupValid()) {
                 prefs.saveBackup(
@@ -149,15 +156,15 @@ object TextureController {
                 )
             }
         }
-        val res = Shell.runRoot(writeCommands(next, pkg), 25)
+        val res = Shell.run(ctx, writeCommands(next, pkg), 25).result
         if (res.code != 0) {
-            log.append("\n[!] Gagal (kode ").append(res.code).append("): ")
+            log.append("[!] Gagal (kode ").append(res.code).append("): ")
                 .append(res.output.take(600)).append('\n')
             return ApplyResult(false, log.toString(), features)
         }
         prefs.setLastTexPkg(pkg)
         if (features == null && next.pkgs.isEmpty()) prefs.setBackupValid(false)
-        log.append("\n[OK] Rampung. Game di-force-stop — bukak maneh game kanggo ndeleng asile.\n")
+        log.append("[OK] Selesai. Game dihentikan paksa — buka lagi game-nya untuk melihat hasilnya.\n")
         if (res.output.isNotBlank()) log.append("Output: ").append(res.output).append('\n')
         return ApplyResult(true, log.toString(), features)
     }
@@ -165,7 +172,7 @@ object TextureController {
     fun restore(ctx: Context): ApplyResult {
         val prefs = Prefs(ctx)
         if (!prefs.backupValid()) {
-            return ApplyResult(false, "Ora ana backup setelan sing kudu dibalekake.", null)
+            return ApplyResult(false, "Tidak ada backup setelan yang perlu dipulihkan.", null)
         }
         val restored = Current(
             splitCsv(prefs.backup("pkgs")).filter { it.isNotEmpty() },
@@ -179,15 +186,17 @@ object TextureController {
             Current(c.pkgs, v, f)
         }
         val log = StringBuilder()
-        log.append("Mbalekake setelan ANGLE asli:\n")
+        log.append("Memulihkan setelan ANGLE asli:\n")
         log.append("pkgs    : ").append(restored.pkgs.joinToString(",")).append('\n')
         log.append("values  : ").append(restored.values.joinToString(",")).append('\n')
         log.append("features: ").append(restored.feats.joinToString(",")).append('\n')
-        if (!Shell.hasRoot()) {
-            log.append("\n[!] Akses root ora ana. Pencet \"Salin perintah ADB\" kanggo perintah mbalekake.\n")
+
+        val mode = Shell.mode(ctx)
+        if (mode == Shell.Mode.NONE) {
+            log.append('\n').append(NO_ACCESS_NOTE)
             return ApplyResult(false, log.toString(), null)
         }
-        val res = Shell.runRoot(writeCommands(restored, prefs.lastTexPkg()), 25)
+        val res = Shell.run(ctx, writeCommands(restored, prefs.lastTexPkg()), 25).result
         if (res.code != 0) {
             log.append("\n[!] Gagal (kode ").append(res.code).append("): ")
                 .append(res.output.take(600)).append('\n')
@@ -195,11 +204,11 @@ object TextureController {
         }
         prefs.setBackupValid(false)
         prefs.setLastTexPkg(null)
-        log.append("\n[OK] Setelan ANGLE wis dibalekake asli.\n")
+        log.append("\n[OK] Setelan ANGLE sudah kembali seperti semula.\n")
         return ApplyResult(true, log.toString(), null)
     }
 
-    /** Perintah adb (dijalanke saka PC) kanggo wong sing ora root. */
+    /** Perintah adb (dijalankan dari PC) untuk pengguna tanpa root/Shizuku. */
     fun adbCommands(ctx: Context, pkg: String, level: Int, sharp: Boolean, distance: Boolean): String {
         val next = updated(readCurrent(ctx), pkg, buildFeatures(level, sharp, distance))
         return writeCommands(next, pkg).split(" ; ").joinToString("\n") { "adb shell $it" }

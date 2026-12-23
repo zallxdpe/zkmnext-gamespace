@@ -1,401 +1,882 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/scrollRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/bg"
-    android:fillViewport="true">
+    android:clipToPadding="false"
+    android:fillViewport="true"
+    android:overScrollMode="never">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="36dp">
 
+        <!-- ================= HEADER ================= -->
         <TextView
+            style="@style/Text.Gs.ScreenTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="FPS Float &amp; Teks"
-            android:textColor="@color/text"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:text="GameSpace Lite" />
 
         <TextView
+            style="@style/Text.Gs.Body2"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="Overlay FPS melayang + kualitas tekstur ANGLE (beta)"
-            android:textColor="@color/muted"
-            android:textSize="13sp" />
+            android:layout_marginTop="6dp"
+            android:text="Overlay FPS dan kualitas tekstur untuk game." />
 
-        <!-- ================= KARTU 1: FPS MELAYANG ================= -->
-        <com.google.android.material.card.MaterialCardView
+        <!-- Strip status lingkungan -->
+        <LinearLayout
+            android:id="@+id/stripEnv"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            app:cardBackgroundColor="@color/surface"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/stroke"
-            app:strokeWidth="1dp">
+            android:background="@drawable/bg_status"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="12dp">
+
+            <View
+                android:id="@+id/dotEnv"
+                android:layout_width="8dp"
+                android:layout_height="8dp"
+                android:background="@drawable/bg_dot" />
+
+            <TextView
+                android:id="@+id/tvEnvStatus"
+                style="@style/Text.Gs.Body2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:text="Memeriksa akses…" />
+        </LinearLayout>
+
+        <!-- ================= KARTU: FPS MELAYANG ================= -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Gs.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="18dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="1 · FPS Melayang"
-                    android:textColor="@color/accent"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/swFps"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Tampilkan FPS melayang ing layar"
-                    android:textColor="@color/text"
-                    android:textSize="15sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_icon">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_speed"
+                            app:tint="@color/accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Gs.CardTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="FPS Melayang" />
+
+                        <TextView
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Pantau frame rate di atas game" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swFps"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="Tampilkan FPS melayang" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/tvStatusOverlay"
+                    android:id="@+id/tvOverlayStatus"
+                    style="@style/Text.Gs.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Izin overlay: -"
-                    android:textColor="@color/muted"
-                    android:textSize="13sp" />
+                    android:layout_marginTop="12dp"
+                    android:text="Izin overlay belum diberikan" />
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnOverlayPerm"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Wenehi izin overlay" />
-
-                <TextView
+                    style="@style/Widget.Gs.ButtonOutlined"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="Gaya tampilan"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    android:text="Beri izin overlay" />
 
-                <RadioGroup
-                    android:id="@+id/rgStyle"
+                <View
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <RadioButton
-                        android:id="@+id/rbStyleCompact"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:checked="true"
-                        android:text="Ringkas (FPS tok)"
-                        android:textColor="@color/text" />
-
-                    <RadioButton
-                        android:id="@+id/rbStyleFull"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Lengkap (ms, Hz)"
-                        android:textColor="@color/text" />
-                </RadioGroup>
+                    android:layout_height="1dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@color/stroke" />
 
                 <TextView
+                    style="@style/Text.Gs.Label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Ukuran huruf"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    android:layout_marginTop="16dp"
+                    android:text="Gaya" />
 
-                <RadioGroup
-                    android:id="@+id/rgSize"
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/tgStyle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="8dp"
+                    app:checkedButton="@+id/btnStyleCompact"
+                    app:singleSelection="true"
+                    app:selectionRequired="true">
 
-                    <RadioButton
-                        android:id="@+id/rbSizeSmall"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnStyleCompact"
+                        style="@style/Widget.Gs.Segment"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Kecil"
-                        android:textColor="@color/text" />
+                        android:text="Ringkas" />
 
-                    <RadioButton
-                        android:id="@+id/rbSizeMedium"
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnStyleFull"
+                        style="@style/Widget.Gs.Segment"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:checked="true"
-                        android:text="Sedang"
-                        android:textColor="@color/text" />
-
-                    <RadioButton
-                        android:id="@+id/rbSizeLarge"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="Besar"
-                        android:textColor="@color/text" />
-                </RadioGroup>
+                        android:text="Lengkap" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
 
                 <TextView
-                    android:id="@+id/tvOpacity"
+                    style="@style/Text.Gs.Label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Ukuran" />
+
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/tgSize"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="Opasitas overlay: 85%"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    app:checkedButton="@+id/btnSizeMedium"
+                    app:singleSelection="true"
+                    app:selectionRequired="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSizeSmall"
+                        style="@style/Widget.Gs.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Kecil" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSizeMedium"
+                        style="@style/Widget.Gs.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Sedang" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSizeLarge"
+                        style="@style/Widget.Gs.Segment"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Besar" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/Text.Gs.Label"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Opasitas" />
+
+                    <TextView
+                        android:id="@+id/tvOpacity"
+                        style="@style/Text.Gs.Label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="85%"
+                        android:textColor="@color/accent" />
+                </LinearLayout>
 
                 <com.google.android.material.slider.Slider
                     android:id="@+id/sliderOpacity"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:stepSize="5"
-                    android:value="85"
-                    android:valueFrom="25"
-                    android:valueTo="100" />
+                    android:layout_marginTop="0dp"
+                    android:contentDescription="Opasitas overlay"
+                    app:labelBehavior="gone"
+                    app:stepSize="5"
+                    app:thumbColor="@color/accent"
+                    app:trackColorActive="@color/accent"
+                    app:trackColorInactive="@color/surface2"
+                    app:value="85"
+                    app:valueFrom="25"
+                    app:valueTo="100" />
 
                 <TextView
+                    style="@style/Text.Gs.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Ketuk gelembung kanggo ngganti gaya ringkas/lengkap. Seret kanggo mindhahake posisi (otomatis kasimpen)."
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    android:text="Geser gelembung untuk memindahkan posisi. Ketuk gelembung untuk mengganti gaya." />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ================= KARTU 2: KUALITAS TEKSTUR ================= -->
+        <!-- ================= KARTU: KUALITAS TEKSTUR ================= -->
         <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Gs.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/surface"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/stroke"
-            app:strokeWidth="1dp">
+            android:layout_marginTop="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="18dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="2 · Kualitas Tekstur (BETA)"
-                    android:textColor="@color/accent"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Nurunin detail tekstur per-game lewat override fitur ANGLE resmi Android (tanpa ngowahi file game). Mung kanggo game OpenGL ES sing mlaku liwat ANGLE. Butuh akses root (su) kanggo nulis setelan sistem, utawa perintah ADB saka PC."
-                    android:textColor="@color/muted"
-                    android:textSize="13sp" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tvRootStatus"
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_icon">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_texture"
+                            app:tint="@color/accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Gs.CardTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Kualitas Tekstur" />
+
+                        <TextView
+                            style="@style/Text.Gs.Badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="Perlu Shizuku / Root" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Akses root: dipriksa..."
-                    android:textColor="@color/text"
-                    android:textSize="13sp" />
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@color/stroke" />
 
-                <TextView
-                    android:id="@+id/tvAngleStatus"
+                <LinearLayout
+                    android:id="@+id/rowPickGame"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="ANGLE: dipriksa..."
-                    android:textColor="@color/muted"
-                    android:textSize="13sp" />
-
-                <Button
-                    android:id="@+id/btnPickApp"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Pilih game / aplikasi" />
+                    android:background="@drawable/bg_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="10dp">
+
+                    <ImageView
+                        android:id="@+id/ivTexTarget"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:contentDescription="@null"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_android"
+                        app:tint="@color/muted" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvTexTargetName"
+                            style="@style/Text.Gs.Body"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:singleLine="true"
+                            android:text="Pilih game" />
+
+                        <TextView
+                            android:id="@+id/tvTexTargetPkg"
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="middle"
+                            android:singleLine="true"
+                            android:text="Ketuk untuk memilih aplikasi" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="@color/muted" />
+                </LinearLayout>
 
                 <TextView
-                    android:id="@+id/tvPickedApp"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Durung dipilih"
-                    android:textColor="@color/text"
-                    android:textSize="13sp" />
-
-                <TextView
+                    style="@style/Text.Gs.Label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="Level tekstur"
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    android:layout_marginTop="14dp"
+                    android:text="Level tekstur" />
 
                 <RadioGroup
                     android:id="@+id/rgTexLevel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
                     android:orientation="vertical">
 
-                    <RadioButton
+                    <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbLevelOriginal"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:checked="true"
-                        android:text="Asli — ora ngowahi apa-apa"
-                        android:textColor="@color/text" />
+                        android:minHeight="44dp"
+                        android:text="Asli"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
 
-                    <RadioButton
+                    <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbLevelLight"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Ringan — mipmap nganggo nearest (rada kasar)"
-                        android:textColor="@color/text" />
+                        android:minHeight="44dp"
+                        android:text="Ringan"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
 
-                    <RadioButton
+                    <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbLevelRetro"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Retro — tekstur nganggo nearest (kotak-kotak)"
-                        android:textColor="@color/text" />
+                        android:minHeight="44dp"
+                        android:text="Retro"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
 
-                    <RadioButton
+                    <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbLevelBlocky"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Blocky — kabeh filter nearest"
-                        android:textColor="@color/text" />
+                        android:minHeight="44dp"
+                        android:text="Blocky"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
 
-                    <RadioButton
+                    <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbLevelExtreme"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Ekstrem — nearest + LOD diuntungake (paling kasar)"
-                        android:textColor="@color/text" />
+                        android:minHeight="44dp"
+                        android:text="Ekstrem"
+                        android:textColor="@color/text"
+                        android:textSize="14sp" />
                 </RadioGroup>
 
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/swSharp"
+                <TextView
+                    android:id="@+id/tvLevelDesc"
+                    style="@style/Text.Gs.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Piksel tajam (paksa nearest filtering)"
-                    android:textColor="@color/text"
-                    android:textSize="14sp" />
+                    android:layout_marginTop="2dp"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp" />
 
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/swDistance"
+                <View
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Batas jarak keras (LOD offset)"
-                    android:textColor="@color/text"
-                    android:textSize="14sp" />
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@color/stroke" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="14dp"
+                    android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <Button
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingEnd="12dp">
+
+                        <TextView
+                            style="@style/Text.Gs.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Piksel tajam" />
+
+                        <TextView
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Sampling nearest, tepi tekstur lebih tegas" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swSharp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="Piksel tajam" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:paddingEnd="12dp">
+
+                        <TextView
+                            style="@style/Text.Gs.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Batas jarak" />
+
+                        <TextView
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Detail tekstur lebih cepat memudar di kejauhan" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/swDistance"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="Batas jarak" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnApplyTex"
+                        style="@style/Widget.Gs.Button"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="Terapkan" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnRestoreTex"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Gs.ButtonOutlined"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="10dp"
                         android:layout_weight="1"
-                        android:text="Wangsulake asli" />
+                        android:text="Pulihkan" />
                 </LinearLayout>
 
-                <Button
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCopyAdb"
-                    style="@style/Widget.Material3.Button.TextButton"
+                    style="@style/Widget.Gs.ButtonText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="Salin perintah ADB (yen ora root)" />
+                    android:layout_marginTop="4dp"
+                    android:text="Salin perintah ADB"
+                    app:icon="@drawable/ic_content_copy"
+                    app:iconGravity="textStart"
+                    app:iconPadding="8dp"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/muted" />
 
-                <TextView
-                    android:id="@+id/tvTexOutput"
+                <LinearLayout
+                    android:id="@+id/boxTexOutput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:background="@color/surface2"
-                    android:fontFamily="monospace"
-                    android:padding="10dp"
-                    android:text="Level: Asli (ora ngowahi apa-apa)."
-                    android:textColor="@color/text"
-                    android:textIsSelectable="true"
-                    android:textSize="12sp" />
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_output"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/tvTexOutput"
+                        style="@style/Text.Gs.Mono"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textIsSelectable="true" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ================= KARTU 3: CATETAN ================= -->
+        <!-- ================= KARTU: LAUNCH GAME ================= -->
         <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Gs.Card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="8dp"
-            app:cardBackgroundColor="@color/surface"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/stroke"
-            app:strokeWidth="1dp">
+            android:layout_marginTop="12dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="18dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Catetan"
-                    android:textColor="@color/violet"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_icon">
+
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_sports_esports"
+                            app:tint="@color/accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Gs.CardTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Launch Game" />
+
+                        <TextView
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Ketuk game untuk langsung membuka" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnAddGame"
+                        style="@style/Widget.Gs.ButtonTonal"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Tambah"
+                        app:icon="@drawable/ic_add"
+                        app:iconGravity="textStart"
+                        app:iconPadding="4dp"
+                        app:iconSize="18dp" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvGames"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:nestedScrollingEnabled="false"
+                    android:overScrollMode="never" />
 
                 <TextView
+                    android:id="@+id/tvGamesEmpty"
+                    style="@style/Text.Gs.Caption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:lineSpacingExtra="2dp"
-                    android:text="• FPS melayang butuh izin &quot;Tampil ing ndhuwur aplikasi liya&quot; (overlay). Ora butuh root.\n• FPS diukur saka VSYNC layar (Choreographer); yen file sysfs measured_fps kebaca, angka saka driver sing dipakai (tandha SYS). Iki dudu FPS internal game.\n• Kualitas tekstur mbutuhake root utawa ADB; sawise diterapake game di-force-stop, bukak maneh game supaya efek.\n• Fitur iki gagal ing game sing mlaku native (Vulkan/GLES vendor), mung game sing nganggo ANGLE sing kena.\n• App mandhiri (kode asli, MIT). Ora afiliasi karo ZKMNEXT; mekanisme ANGLE miturut dokumentasi Android."
-                    android:textColor="@color/muted"
-                    android:textSize="12sp" />
+                    android:text="Belum ada game tersimpan. Tambah lewat tombol Tambah." />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- ================= KARTU: TENTANG ================= -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Gs.Card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_icon">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_info"
+                            app:tint="@color/accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Gs.CardTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Tentang" />
+
+                        <TextView
+                            android:id="@+id/tvVersion"
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Versi 2.0.0" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Text.Gs.Body2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="FPS melayang dan kualitas tekstur diadaptasi dari fitur ZKMNEXT GameSpace. Aplikasi ini implementasi ulang mandiri untuk Android, tanpa kode milik ZKMNEXT." />
+
+                <LinearLayout
+                    android:id="@+id/rowTiktok"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="10dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_music_note"
+                        app:tint="@color/text2" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Gs.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="TikTok" />
+
+                        <TextView
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@lazpa_vibecoder" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_open_in_new"
+                        app:tint="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowTelegram"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="10dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_send"
+                        app:tint="@color/text2" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Gs.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Telegram" />
+
+                        <TextView
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="ZUANVFX PROJECT3 — channel resmi" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_open_in_new"
+                        app:tint="@color/muted" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowTelegramChat"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:background="@drawable/bg_row"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="10dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_send"
+                        app:tint="@color/text2" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/Text.Gs.Body"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Grup diskusi" />
+
+                        <TextView
+                            style="@style/Text.Gs.Caption"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="ZUANVFX PROJECT3" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_open_in_new"
+                        app:tint="@color/muted" />
+                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
-</ScrollView>
+</androidx.core.widget.NestedScrollView>

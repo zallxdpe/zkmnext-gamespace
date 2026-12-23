@@ -120,19 +120,19 @@ class FpsOverlayService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_fps)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("FPS melayang aktif — ketuk kanggo mbukak app")
+            .setContentText("FPS melayang aktif — ketuk untuk membuka aplikasi")
             .setContentIntent(openPi)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(0, "Stop", stopPi)
+            .addAction(0, "Hentikan", stopPi)
             .build()
     }
 
     private fun createChannel() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = NotificationChannel(CHANNEL_ID, "FPS Float", NotificationManager.IMPORTANCE_LOW).apply {
+        val ch = NotificationChannel(CHANNEL_ID, "FPS Melayang", NotificationManager.IMPORTANCE_LOW).apply {
             description = "Notifikasi overlay FPS melayang"
             setShowBadge(false)
         }
@@ -169,7 +169,7 @@ class FpsOverlayService : Service() {
         dotView.setBackgroundColor(Color.parseColor("#3DDC84"))
         val lbl = TextView(this).apply {
             typeface = Typeface.MONOSPACE
-            setTextColor(Color.parseColor("#E9F7EF"))
+            setTextColor(Color.parseColor("#E8EFEA"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
             includeFontPadding = false
             text = "FPS --"
@@ -258,10 +258,10 @@ class FpsOverlayService : Service() {
             else -> "FPS -- · -- ms"
         }
         val color = when {
-            !hasSample -> "#90A8A0"
+            !hasSample -> "#8FA198"
             lastFps >= 50.0 -> "#3DDC84"
-            lastFps >= 30.0 -> "#FFB020"
-            else -> "#FF6B6B"
+            lastFps >= 30.0 -> "#E8B34B"
+            else -> "#FF7A7A"
         }
         dot?.setBackgroundColor(Color.parseColor(color))
     }

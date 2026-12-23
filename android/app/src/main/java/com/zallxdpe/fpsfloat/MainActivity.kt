@@ -5,355 +5,649 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.SimpleAdapter
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.Slider
 import com.zallxdpe.fpsfloat.databinding.ActivityMainBinding
+import com.zallxdpe.fpsfloat.databinding.DialogAddGameBinding
+import com.zallxdpe.fpsfloat.databinding.DialogAppPickerBinding
+import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
     private lateinit var prefs: Prefs
-    private val io = Executors.newSingleThreadExecutor()
-    private var restoringUi = false
-    private var pendingEnable = false
+    private lateinit var gamesAdapter: GamesAdapter
+
+    private val bg = Executors.newSingleThreadExecutor()
+    private var suppressSwitch = false
+
+    private val overlayPermLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        syncOverlayUi()
+        if (prefs.isOverlayOn() && Settings.canDrawOverlays(this)) startOverlayService()
+    }
+
+    private val notifPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
+    private val shizukuPermListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+        if (requestCode == REQ_SHIZUKU) {
+            val msg = if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                "Izin Shizuku diberikan"
+            } else {
+                "Izin Shizuku ditolak"
+            }
+            toast(msg)
+            updateEnvStatus()
+        }
+    }
+    private val binderReceivedListener = Shizuku.OnBinderReceivedListener { updateEnvStatus() }
+    private val binderDeadListener = Shizuku.OnBinderDeadListener { updateEnvStatus() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
         prefs = Prefs(this)
+
+        ViewCompat.setOnApplyWindowInsetsListener(b.scrollRoot) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(0, bars.top, 0, bars.bottom)
+            insets
+        }
+
+        b.tvVersion.text = "Versi ${versionName()}"
+
         setupFpsCard()
         setupTextureCard()
-        loadTextureState()
+        setupGamesCard()
+        setupAboutCard()
+        b.stripEnv.setOnClickListener { onEnvClick() }
     }
 
-    // ======================= FPS MELAYANG =======================
+    override fun onResume() {
+        super.onResume()
+        runCatching { Shizuku.addRequestPermissionResultListener(shizukuPermListener) }
+        runCatching { Shizuku.addBinderReceivedListener(binderReceivedListener) }
+        runCatching { Shizuku.addBinderDeadListener(binderDeadListener) }
+        syncOverlayUi()
+        syncTextureUi()
+        refreshGames()
+        updateEnvStatus()
+    }
+
+    override fun onPause() {
+        runCatching { Shizuku.removeRequestPermissionResultListener(shizukuPermListener) }
+        runCatching { Shizuku.removeBinderReceivedListener(binderReceivedListener) }
+        runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        bg.shutdownNow()
+        super.onDestroy()
+    }
+
+    // ====================== FPS MELAYANG ======================
 
     private fun setupFpsCard() {
+        b.swFps.isChecked = prefs.isOverlayOn() && Settings.canDrawOverlays(this)
         b.swFps.setOnCheckedChangeListener { _, checked ->
-            if (restoringUi) return@setOnCheckedChangeListener
+            if (suppressSwitch) return@setOnCheckedChangeListener
             if (checked) {
                 if (!Settings.canDrawOverlays(this)) {
-                    restoringUi = true
-                    b.swFps.isChecked = false
-                    restoringUi = false
-                    pendingEnable = true
-                    Toast.makeText(this, "Wenehi izin overlay dhisik", Toast.LENGTH_SHORT).show()
-                    requestOverlayPermission()
+                    syncOverlayUi()
+                    toast("Izinkan overlay dulu untuk menampilkan FPS")
+                    openOverlaySettings()
                 } else {
-                    ensureNotificationPermission()
                     prefs.setOverlayOn(true)
+                    requestNotifIfNeeded()
                     startOverlayService()
+                    syncOverlayUi()
                 }
             } else {
-                pendingEnable = false
                 prefs.setOverlayOn(false)
                 stopService(Intent(this, FpsOverlayService::class.java))
+                syncOverlayUi()
             }
-            refreshOverlayStatus()
         }
 
-        b.btnOverlayPerm.setOnClickListener { requestOverlayPermission() }
+        b.btnOverlayPerm.setOnClickListener { openOverlaySettings() }
 
-        b.rgStyle.setOnCheckedChangeListener { _, id ->
-            if (restoringUi) return@setOnCheckedChangeListener
-            prefs.setStyle(if (id == R.id.rbStyleFull) 1 else 0)
-            refreshOverlayService()
+        val style = prefs.style()
+        b.tgStyle.check(if (style == 1) R.id.btnStyleFull else R.id.btnStyleCompact)
+        b.tgStyle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            prefs.setStyle(if (checkedId == R.id.btnStyleFull) 1 else 0)
+            refreshOverlay()
         }
 
-        b.rgSize.setOnCheckedChangeListener { _, id ->
-            if (restoringUi) return@setOnCheckedChangeListener
+        b.tgSize.check(
+            when (prefs.size()) {
+                0 -> R.id.btnSizeSmall
+                2 -> R.id.btnSizeLarge
+                else -> R.id.btnSizeMedium
+            }
+        )
+        b.tgSize.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
             prefs.setSize(
-                when (id) {
-                    R.id.rbSizeSmall -> 0
-                    R.id.rbSizeLarge -> 2
+                when (checkedId) {
+                    R.id.btnSizeSmall -> 0
+                    R.id.btnSizeLarge -> 2
                     else -> 1
                 }
             )
-            refreshOverlayService()
+            refreshOverlay()
         }
 
+        val initialOpacity = ((prefs.opacity().coerceIn(25, 100)) / 5) * 5
+        b.sliderOpacity.value = initialOpacity.toFloat()
+        b.tvOpacity.text = "$initialOpacity%"
         b.sliderOpacity.addOnChangeListener { _, value, fromUser ->
-            if (restoringUi || !fromUser) return@addOnChangeListener
+            if (!fromUser) return@addOnChangeListener
             val v = value.toInt()
+            b.tvOpacity.text = "$v%"
             prefs.setOpacity(v)
-            b.tvOpacity.text = "Opasitas overlay: $v%"
-            refreshOverlayService()
+        }
+        b.sliderOpacity.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) = Unit
+            override fun onStopTrackingTouch(slider: Slider) = refreshOverlay()
+        })
+    }
+
+    private fun syncOverlayUi() {
+        val canOverlay = Settings.canDrawOverlays(this)
+        suppressSwitch = true
+        b.swFps.isChecked = prefs.isOverlayOn() && canOverlay
+        suppressSwitch = false
+        b.btnOverlayPerm.isVisible = !canOverlay
+        when {
+            !canOverlay -> {
+                b.tvOverlayStatus.text = "Izin overlay belum diberikan"
+                b.tvOverlayStatus.setTextColor(ContextCompat.getColor(this, R.color.warn))
+            }
+            prefs.isOverlayOn() -> {
+                b.tvOverlayStatus.text = "Overlay aktif — ketuk gelembung untuk berganti gaya"
+                b.tvOverlayStatus.setTextColor(ContextCompat.getColor(this, R.color.accent))
+            }
+            else -> {
+                b.tvOverlayStatus.text = "Siap — aktifkan sakelar untuk menampilkan overlay"
+                b.tvOverlayStatus.setTextColor(ContextCompat.getColor(this, R.color.muted))
+            }
         }
     }
 
-    private fun requestOverlayPermission() {
-        try {
-            startActivity(
+    private fun openOverlaySettings() {
+        runCatching {
+            overlayPermLauncher.launch(
                 Intent(
                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
+                    Uri.parse("package:$packageName"),
                 )
             )
-        } catch (t: Throwable) {
-            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)) }
-                .onFailure {
-                    Toast.makeText(this, "Ora bisa mbukak setelan overlay", Toast.LENGTH_SHORT).show()
-                }
-        }
+        }.onFailure { toast("Tidak bisa membuka pengaturan overlay") }
     }
 
-    private fun ensureNotificationPermission() {
+    private fun requestNotifIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                11
-            )
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
     private fun startOverlayService() {
-        ContextCompat.startForegroundService(
-            this,
-            Intent(this, FpsOverlayService::class.java).setAction(FpsOverlayService.ACTION_REFRESH)
-        )
+        runCatching {
+            ContextCompat.startForegroundService(this, Intent(this, FpsOverlayService::class.java))
+        }.onFailure { toast("Gagal memulai overlay: ${it.message ?: "tidak diketahui"}") }
     }
 
-    private fun refreshOverlayService() {
-        if (prefs.isOverlayOn() && Settings.canDrawOverlays(this)) startOverlayService()
-    }
-
-    private fun refreshOverlayStatus() {
-        val overlayOk = Settings.canDrawOverlays(this)
-        b.tvStatusOverlay.text = when {
-            overlayOk && prefs.isOverlayOn() -> "Izin overlay: ✓ aktif — gelembung FPS katon ing layar"
-            overlayOk -> "Izin overlay: ✓ diwenehake"
-            else -> "Izin overlay: ✗ durung diwenehake"
+    /** Terapkan ulang setelan gaya/ukuran/opasitas ke service yang sedang jalan. */
+    private fun refreshOverlay() {
+        if (!prefs.isOverlayOn() || !Settings.canDrawOverlays(this)) return
+        runCatching {
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, FpsOverlayService::class.java).setAction(FpsOverlayService.ACTION_REFRESH),
+            )
         }
-        b.btnOverlayPerm.text =
-            if (overlayOk) "Setelan izin overlay" else "Wenehi izin overlay"
     }
 
-    // ======================= KUALITAS TEKSTUR =======================
+    // ====================== KUALITAS TEKSTUR ======================
 
     private fun setupTextureCard() {
-        b.btnPickApp.setOnClickListener { showAppPicker() }
+        b.rowPickGame.setOnClickListener { pickTexTarget() }
 
-        b.rgTexLevel.setOnCheckedChangeListener { _, id ->
-            if (restoringUi) return@setOnCheckedChangeListener
-            prefs.setTexLevel(levelFromId(id))
+        b.rgTexLevel.setOnCheckedChangeListener { _, checkedId ->
+            val level = when (checkedId) {
+                R.id.rbLevelLight -> TextureController.LEVEL_LIGHT
+                R.id.rbLevelRetro -> TextureController.LEVEL_RETRO
+                R.id.rbLevelBlocky -> TextureController.LEVEL_BLOCKY
+                R.id.rbLevelExtreme -> TextureController.LEVEL_EXTREME
+                else -> TextureController.LEVEL_ORIGINAL
+            }
+            prefs.setTexLevel(level)
+            b.tvLevelDesc.text = LEVEL_DESCS[level]
         }
-
-        b.swSharp.setOnCheckedChangeListener { _, v ->
-            if (!restoringUi) prefs.setTexSharp(v)
-        }
-        b.swDistance.setOnCheckedChangeListener { _, v ->
-            if (!restoringUi) prefs.setTexDistance(v)
-        }
+        b.swSharp.setOnCheckedChangeListener { _, v -> prefs.setTexSharp(v) }
+        b.swDistance.setOnCheckedChangeListener { _, v -> prefs.setTexDistance(v) }
 
         b.btnApplyTex.setOnClickListener { applyTexture() }
         b.btnRestoreTex.setOnClickListener { restoreTexture() }
-        b.btnCopyAdb.setOnClickListener { copyAdbCommands() }
+        b.btnCopyAdb.setOnClickListener { copyAdb() }
     }
 
-    private fun levelFromId(id: Int): Int = when (id) {
-        R.id.rbLevelLight -> TextureController.LEVEL_LIGHT
-        R.id.rbLevelRetro -> TextureController.LEVEL_RETRO
-        R.id.rbLevelBlocky -> TextureController.LEVEL_BLOCKY
-        R.id.rbLevelExtreme -> TextureController.LEVEL_EXTREME
-        else -> TextureController.LEVEL_ORIGINAL
-    }
-
-    private fun idFromLevel(level: Int): Int = when (level) {
-        TextureController.LEVEL_LIGHT -> R.id.rbLevelLight
-        TextureController.LEVEL_RETRO -> R.id.rbLevelRetro
-        TextureController.LEVEL_BLOCKY -> R.id.rbLevelBlocky
-        TextureController.LEVEL_EXTREME -> R.id.rbLevelExtreme
-        else -> R.id.rbLevelOriginal
-    }
-
-    private fun appLabel(pkg: String): String = runCatching {
-        val info = packageManager.getApplicationInfo(pkg, 0)
-        packageManager.getApplicationLabel(info).toString()
-    }.getOrDefault(pkg)
-
-    private fun loadTextureState() {
-        restoringUi = true
+    private fun syncTextureUi() {
         val pkg = prefs.texPkg()
-        b.tvPickedApp.text = if (pkg.isNullOrEmpty()) "Durung dipilih" else "${appLabel(pkg)}\n$pkg"
-        b.rgTexLevel.check(idFromLevel(prefs.texLevel()))
+        val entry = pkg?.let { resolveApp(it) }
+        when {
+            entry != null -> {
+                b.tvTexTargetName.text = entry.label
+                b.tvTexTargetPkg.text = entry.pkg
+                AppIcons.bind(b.ivTexTarget, entry.icon)
+            }
+            pkg != null -> {
+                b.tvTexTargetName.text = pkg
+                b.tvTexTargetPkg.text = "Tidak terpasang — ketuk untuk ganti"
+                AppIcons.bind(b.ivTexTarget, null)
+            }
+            else -> {
+                b.tvTexTargetName.text = "Pilih game"
+                b.tvTexTargetPkg.text = "Ketuk untuk memilih aplikasi"
+                AppIcons.bind(b.ivTexTarget, null)
+            }
+        }
+
+        val level = prefs.texLevel().coerceIn(0, 4)
+        val rb = when (level) {
+            1 -> b.rbLevelLight
+            2 -> b.rbLevelRetro
+            3 -> b.rbLevelBlocky
+            4 -> b.rbLevelExtreme
+            else -> b.rbLevelOriginal
+        }
+        if (b.rgTexLevel.checkedRadioButtonId != rb.id) b.rgTexLevel.check(rb.id)
+        b.tvLevelDesc.text = LEVEL_DESCS[level]
+
         b.swSharp.isChecked = prefs.texSharp()
         b.swDistance.isChecked = prefs.texDistance()
-        restoringUi = false
-        b.tvTexOutput.text = "Pilih game, level tekstur, banjur Terapkan.\nLevel Asli = mbusak override ANGLE kanggo game kasebut."
     }
 
-    private fun showAppPicker() {
-        io.execute {
-            val pm = packageManager
-            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val resolved = runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList())
-            val seen = HashSet<String>()
-            val items = ArrayList<Pair<String, String>>()
-            for (ri in resolved) {
-                val pkg = ri.activityInfo?.packageName ?: continue
-                if (pkg == packageName) continue
-                if (!seen.add(pkg)) continue
-                val label = runCatching { ri.loadLabel(pm).toString() }.getOrDefault(pkg)
-                items.add(label to pkg)
-            }
-            items.sortBy { it.first.lowercase() }
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                val rows: List<Map<String, Any>> = items.map {
-                    mapOf<String, Any>("label" to it.first, "pkg" to it.second)
-                }
-                val adapter = SimpleAdapter(
-                    this,
-                    rows,
-                    android.R.layout.simple_list_item_2,
-                    arrayOf("label", "pkg"),
-                    intArrayOf(android.R.id.text1, android.R.id.text2)
-                )
-                AlertDialog.Builder(this)
-                    .setTitle("Pilih game / aplikasi")
-                    .setAdapter(adapter) { _, which ->
-                        val (label, pkg) = items[which]
-                        prefs.setTexPkg(pkg)
-                        b.tvPickedApp.text = "$label\n$pkg"
-                    }
-                    .setNegativeButton("Batal", null)
-                    .show()
-            }
+    private fun pickTexTarget() {
+        showAppPicker("Pilih game") { e ->
+            prefs.setTexPkg(e.pkg)
+            syncTextureUi()
         }
     }
 
     private fun applyTexture() {
         val pkg = prefs.texPkg()
-        if (pkg.isNullOrEmpty()) {
-            Toast.makeText(this, "Pilih game dhisik", Toast.LENGTH_SHORT).show()
+        if (pkg.isNullOrBlank()) {
+            toast("Pilih game dulu")
+            pickTexTarget()
             return
         }
         val level = prefs.texLevel()
         val sharp = prefs.texSharp()
         val distance = prefs.texDistance()
-        b.tvTexOutput.text = "Ngolah... (yen ana dialog root, enteni / wenehi izin)"
-        io.execute {
+        setTexBusy(true)
+        runBg {
             val res = TextureController.apply(this, pkg, level, sharp, distance)
             runOnUiThread {
-                if (!isFinishing) b.tvTexOutput.text = res.log
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                setTexBusy(false)
+                showTexOutput(res.log)
+                updateEnvStatus()
             }
         }
     }
 
     private fun restoreTexture() {
-        b.tvTexOutput.text = "Mbalekake setelan asli..."
-        io.execute {
+        setTexBusy(true)
+        runBg {
             val res = TextureController.restore(this)
             runOnUiThread {
-                if (!isFinishing) b.tvTexOutput.text = res.log
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                setTexBusy(false)
+                showTexOutput(res.log)
+                updateEnvStatus()
             }
         }
     }
 
-    private fun copyAdbCommands() {
-        val restoreCmds = TextureController.adbRestoreCommands(this)
+    private fun setTexBusy(busy: Boolean) {
+        b.btnApplyTex.isEnabled = !busy
+        b.btnRestoreTex.isEnabled = !busy
+        b.btnCopyAdb.isEnabled = !busy
+    }
+
+    private fun showTexOutput(text: String) {
+        b.tvTexOutput.text = text
+        b.boxTexOutput.isVisible = true
+        b.boxTexOutput.post {
+            b.scrollRoot.smoothScrollTo(0, relTop(b.boxTexOutput))
+        }
+    }
+
+    /** Posisi view relatif terhadap isi NestedScrollView. */
+    private fun relTop(v: View): Int {
+        var top = 0
+        var cur: View? = v
+        while (cur != null && cur !== b.scrollRoot) {
+            top += cur.top
+            cur = cur.parent as? View
+        }
+        return top
+    }
+
+    private fun copyAdb() {
         val pkg = prefs.texPkg()
-        val applyCmds = if (!pkg.isNullOrEmpty()) {
-            TextureController.adbCommands(this, pkg, prefs.texLevel(), prefs.texSharp(), prefs.texDistance())
-        } else null
-
-        val text = buildString {
-            if (applyCmds != null) {
-                append("# Terapake kanggo ").append(pkg).append('\n')
-                append(applyCmds).append('\n')
-            }
-            if (restoreCmds != null) {
-                append("\n# Mbalekake setelan asli\n").append(restoreCmds).append('\n')
-            }
-        }.trim()
-
-        if (text.isEmpty()) {
-            Toast.makeText(this, "Pilih game dhisik (utawa ora ana perintah)", Toast.LENGTH_SHORT).show()
+        if (pkg.isNullOrBlank()) {
+            toast("Pilih game dulu")
+            pickTexTarget()
             return
         }
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText("adb angle", text))
-        Toast.makeText(this, "Perintah ADB disalin — tempel ing terminal PC", Toast.LENGTH_SHORT).show()
-        b.tvTexOutput.text = "Perintah ADB (jalanke saka PC nganggo USB debugging / wireless debugging):\n\n$text"
-    }
-
-    // ======================= STATUS LINGKUNGAN =======================
-
-    private fun refreshEnvironment() {
-        val angleInstalled = runCatching {
-            packageManager.getPackageInfo("com.android.angle", 0)
-        }.isSuccess
-        b.tvAngleStatus.text = if (angleInstalled) {
-            "ANGLE: ✓ paket sistem com.android.angle ketemu"
-        } else {
-            "ANGLE: ? paket com.android.angle ora ketemu — tekstur mung mlaku yen ROM ndhukung ANGLE (umume Android 12+)"
-        }
-
-        io.execute {
-            val root = Shell.hasRoot()
-            runOnUiThread {
-                if (isFinishing) return@runOnUiThread
-                b.tvRootStatus.text = if (root) {
-                    "Akses root: ✓ kasedhiya (su) — Terapkan bisa langsung"
-                } else {
-                    "Akses root: ✗ ora ana — gunakake tombol ADB (utawa level Asli aman tanpa root)"
-                }
-            }
-        }
-    }
-
-    // ======================= LIFECYCLE =======================
-
-    override fun onResume() {
-        super.onResume()
-        val canOverlay = Settings.canDrawOverlays(this)
-
-        if (pendingEnable && canOverlay) {
-            pendingEnable = false
-            ensureNotificationPermission()
-            prefs.setOverlayOn(true)
-            startOverlayService()
-        }
-        if (!canOverlay && prefs.isOverlayOn()) prefs.setOverlayOn(false)
-
-        restoringUi = true
-        b.swFps.isChecked = prefs.isOverlayOn()
-        b.rgStyle.check(if (prefs.style() == 1) R.id.rbStyleFull else R.id.rbStyleCompact)
-        b.rgSize.check(
-            when (prefs.size()) {
-                0 -> R.id.rbSizeSmall
-                2 -> R.id.rbSizeLarge
-                else -> R.id.rbSizeMedium
-            }
+        val cmd = TextureController.adbCommands(
+            this, pkg, prefs.texLevel(), prefs.texSharp(), prefs.texDistance()
         )
-        val op = prefs.opacity().coerceIn(25, 100)
-        b.sliderOpacity.value = op.toFloat()
-        b.tvOpacity.text = "Opasitas overlay: $op%"
-        restoringUi = false
-
-        if (prefs.isOverlayOn() && canOverlay && !FpsOverlayService.isRunning) {
-            startOverlayService()
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("adb", cmd))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            toast("Perintah ADB disalin")
         }
-        refreshOverlayStatus()
-        refreshEnvironment()
     }
 
-    override fun onDestroy() {
-        io.shutdown()
-        super.onDestroy()
+    // ====================== LAUNCH GAME ======================
+
+    private fun setupGamesCard() {
+        gamesAdapter = GamesAdapter(
+            onClick = { e -> launchGame(e) },
+            onDelete = { e -> confirmDeleteGame(e) },
+        )
+        b.rvGames.layoutManager = LinearLayoutManager(this)
+        b.rvGames.adapter = gamesAdapter
+        b.btnAddGame.setOnClickListener { showAddGameDialog() }
+        refreshGames()
+    }
+
+    private fun refreshGames() {
+        val items = prefs.games().map { pkg ->
+            resolveApp(pkg) ?: AppEntry(pkg, pkg, null, false)
+        }
+        gamesAdapter.submit(items)
+        b.tvGamesEmpty.isVisible = items.isEmpty()
+        b.rvGames.isVisible = items.isNotEmpty()
+    }
+
+    private fun launchGame(e: AppEntry) {
+        val intent = packageManager.getLaunchIntentForPackage(e.pkg)
+        if (intent == null) {
+            toast("${e.label} tidak terpasang di perangkat")
+            return
+        }
+        runCatching { startActivity(intent) }
+            .onFailure { toast("Gagal membuka ${e.label}") }
+    }
+
+    private fun confirmDeleteGame(e: AppEntry) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Hapus game?")
+            .setMessage("${e.label} akan dihapus dari daftar Launch Game.")
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Hapus") { _, _ ->
+                prefs.removeGame(e.pkg)
+                refreshGames()
+            }
+            .show()
+    }
+
+    private fun showAddGameDialog() {
+        val vb = DialogAddGameBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(vb.root)
+            .setNegativeButton("Batal", null)
+            .setPositiveButton("Simpan", null)
+            .create()
+
+        vb.btnPickInstalled.setOnClickListener {
+            showAppPicker("Pilih aplikasi") { e ->
+                vb.etPkg.setText(e.pkg)
+                vb.etPkg.setSelection(e.pkg.length)
+                vb.tvAddError.isVisible = false
+            }
+        }
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val pkg = vb.etPkg.text?.toString()?.trim().orEmpty()
+                if (pkg.isEmpty()) {
+                    showAddError(vb, "Masukkan package name dulu.")
+                    return@setOnClickListener
+                }
+                val entry = resolveApp(pkg)
+                if (entry == null) {
+                    showAddError(vb, "Package \"$pkg\" tidak ditemukan atau tidak punya launcher.")
+                    return@setOnClickListener
+                }
+                if (!prefs.addGame(pkg)) {
+                    showAddError(vb, "${entry.label} sudah ada di daftar.")
+                    return@setOnClickListener
+                }
+                refreshGames()
+                dialog.dismiss()
+                toast("${entry.label} ditambahkan")
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAddError(vb: DialogAddGameBinding, msg: String) {
+        vb.tvAddError.text = msg
+        vb.tvAddError.isVisible = true
+    }
+
+    // ====================== KARTU TENTANG ======================
+
+    private fun setupAboutCard() {
+        b.rowTiktok.setOnClickListener { openUrl("https://www.tiktok.com/@lazpa_vibecoder") }
+        b.rowTelegram.setOnClickListener { openUrl("https://t.me/ZUANVFXPROJECT3") }
+        b.rowTelegramChat.setOnClickListener { openUrl("https://t.me/zuanvfx01project3chat") }
+    }
+
+    private fun openUrl(url: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure { toast("Tidak ada aplikasi untuk membuka tautan") }
+    }
+
+    // ====================== STATUS AKSES (ROOT / SHIZUKU) ======================
+
+    private fun updateEnvStatus() {
+        runBg {
+            val root = Shell.rootAvailable()
+            val installed = ShizukuBridge.installed(this)
+            val alive = ShizukuBridge.alive()
+            val permitted = ShizukuBridge.permitted()
+
+            val (text, colorRes) = when {
+                root -> "Akses root aktif — kualitas tekstur siap" to R.color.accent
+                permitted -> "Shizuku aktif — kualitas tekstur siap" to R.color.accent
+                installed && alive -> "Shizuku aktif, izin belum diberikan — ketuk untuk izin" to R.color.warn
+                installed -> "Shizuku terpasang, service belum berjalan — ketuk untuk buka" to R.color.warn
+                else -> "Tanpa root / Shizuku — kualitas tekstur lewat ADB" to R.color.muted
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                b.tvEnvStatus.text = text
+                b.tvEnvStatus.setTextColor(ContextCompat.getColor(this, colorRes))
+                ViewCompat.setBackgroundTintList(b.dotEnv, ColorStateList.valueOf(ContextCompat.getColor(this, colorRes)))
+            }
+        }
+    }
+
+    private fun onEnvClick() {
+        if (Shell.rootAvailable()) {
+            toast("Akses root sudah aktif")
+            return
+        }
+        if (!ShizukuBridge.installed(this)) {
+            showShizukuHelp()
+            return
+        }
+        if (!ShizukuBridge.alive()) {
+            openShizukuApp()
+            return
+        }
+        if (!ShizukuBridge.permitted()) {
+            val sent = ShizukuBridge.requestPermission(REQ_SHIZUKU)
+            if (!sent) toast("Shizuku belum siap — buka aplikasi Shizuku dulu")
+            return
+        }
+        toast("Shizuku sudah aktif untuk aplikasi ini")
+    }
+
+    private fun showShizukuHelp() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Shizuku belum terpasang")
+            .setMessage(
+                "Shizuku memberi akses shell tanpa root supaya kualitas tekstur bisa diterapkan langsung dari HP.\n\n" +
+                    "Pasang aplikasi Shizuku dari rilis resmi GitHub, aktifkan lewat menu Shizuku " +
+                    "(Wireless debugging), lalu buka lagi aplikasi ini."
+            )
+            .setNegativeButton("Tutup", null)
+            .setPositiveButton("Buka halaman rilis") { _, _ ->
+                openUrl("https://github.com/RikkaApps/Shizuku/releases")
+            }
+            .show()
+    }
+
+    private fun openShizukuApp() {
+        val intent = packageManager.getLaunchIntentForPackage(ShizukuBridge.PACKAGE)
+        if (intent == null) {
+            toast("Aplikasi Shizuku tidak ditemukan")
+            return
+        }
+        runCatching { startActivity(intent) }.onFailure { toast("Gagal membuka Shizuku") }
+    }
+
+    // ====================== PENDUKUNG ======================
+
+    /** Dialog pemilih aplikasi: cari lewat kolom pencarian, pilih satu untuk langsung ditutup. */
+    private fun showAppPicker(title: String, onPicked: (AppEntry) -> Unit) {
+        val vb = DialogAppPickerBinding.inflate(layoutInflater)
+        vb.tvPickerTitle.text = title
+        val adapter = AppPickerAdapter { e ->
+            activePicker?.dismiss()
+            onPicked(e)
+        }
+        vb.rvApps.layoutManager = LinearLayoutManager(this)
+        vb.rvApps.adapter = adapter
+        adapter.submit(loadLaunchableApps())
+        val empty = adapter.isEmpty()
+        vb.rvApps.isVisible = !empty
+        vb.tvNoApps.isVisible = empty
+
+        vb.etSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                adapter.filter(s?.toString().orEmpty())
+                val none = adapter.isEmpty()
+                vb.rvApps.isVisible = !none
+                vb.tvNoApps.isVisible = none
+            }
+        })
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(vb.root)
+            .setNegativeButton("Batal", null)
+            .create()
+        dialog.setOnDismissListener { if (activePicker === dialog) activePicker = null }
+        activePicker = dialog
+        dialog.show()
+    }
+
+    private var activePicker: AlertDialog? = null
+
+    private fun loadLaunchableApps(): List<AppEntry> {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolved = runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList())
+        val seen = HashSet<String>()
+        val list = ArrayList<AppEntry>()
+        for (ri in resolved) {
+            val ai = ri.activityInfo?.applicationInfo ?: continue
+            if (!seen.add(ai.packageName)) continue
+            val label = runCatching { ri.loadLabel(pm).toString() }.getOrDefault(ai.packageName)
+            val icon: Drawable? = runCatching { ri.loadIcon(pm) }.getOrNull()
+            val isGame = (ai.flags and ApplicationInfo.FLAG_GAME) != 0
+            list.add(AppEntry(ai.packageName, label, icon, isGame))
+        }
+        return list.sortedWith(
+            compareByDescending<AppEntry> { it.isGame }.thenBy { it.label.lowercase() }
+        )
+    }
+
+    /** Cari aplikasi terpasang + pastikan punya launcher; null kalau tidak ada. */
+    private fun resolveApp(pkg: String): AppEntry? {
+        if (pkg.isBlank() || pkg.contains(' ') || !pkg.contains('.')) return null
+        val pm = packageManager
+        if (pm.getLaunchIntentForPackage(pkg) == null) return null
+        val ai = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return null
+        val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(pkg)
+        val icon: Drawable? = runCatching { pm.getApplicationIcon(ai) }.getOrNull()
+        return AppEntry(pkg, label, icon, (ai.flags and ApplicationInfo.FLAG_GAME) != 0)
+    }
+
+    private fun versionName(): String = runCatching {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "2.0.0"
+    }.getOrDefault("2.0.0")
+
+    private fun runBg(block: () -> Unit) {
+        if (bg.isShutdown) return
+        runCatching { bg.execute(block) }
+    }
+
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    companion object {
+        private const val REQ_SHIZUKU = 4201
+
+        private val LEVEL_DESCS = arrayOf(
+            "Tanpa override — tekstur memakai kualitas bawaan game.",
+            "Mipmap tekstur jadi lebih kasar (forceNearestMipFiltering).",
+            "Semua tekstur di-sampling nearest, tanpa penghalusan (forceNearestFiltering).",
+            "Tekstur dan mipmap jadi kotak-kotak (forceNearest*).",
+            "Kotak-kotak plus detail cepat memudar di kejauhan (forceNearest* + forceTextureLodOffset1).",
+        )
     }
 }

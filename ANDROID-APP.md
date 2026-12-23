@@ -1,29 +1,45 @@
-# FPS Float & Texture Quality — APK mandhiri
+# GameSpace Lite — FPS Melayang & Kualitas Tekstur
 
-Folder [`android/`](android/) ngisi app Android mandhiri (Kotlin) sing ngemot rong fitur saka ZKMNEXT GameSpace:
+Folder [`android/`](android/) berisi aplikasi Android native (Kotlin) yang mengimplementasikan ulang dua fitur dari ZKMNEXT GameSpace:
 
 1. **FPS Melayang (Floating FPS)** — overlay FPS tanpa root.
 2. **Kualitas Tekstur (BETA)** — override fitur ANGLE per-game lewat `Settings.Global` Android.
+3. **Launch Game** — daftar game tersimpan (logo otomatis dari perangkat), tinggal ketuk untuk membuka.
 
-APK dibuild otomatis karo GitHub Actions (`.github/workflows/android.yml`) lan diterbitake ing release
+APK dibangun otomatis lewat GitHub Actions (`.github/workflows/android.yml`) dan dipublikasikan ke release
 [`apk-latest`](../../releases/tag/apk-latest).
 
-## Pandhuan cepet
+## Panduan cepat
 
-1. Download `app-release.apk` (universal — ora ana kode native, mlaku ing **armeabi-v7a**, **arm64-v8a**, x86/x86_64) saka release `apk-latest`.
-2. Instal (aktifake **Instal aplikasi ora dikenal**).
-3. **FPS melayang**: bukak app → idupake switch → wenehi izin **Tampil ing ndhuwur app liya** (overlay).
-   Gelembung FPS langsung katon; ketuk kanggo ganti ringkas/lengkap, seret kanggo mindhah.
-4. **Kualitas tekstur** (butuh **root** utawa **ADB**):
-   - Pilih game → pilih level (Ringan/Retro/Blocky/Ekstrem) → **Terapkan** (root) utawa **Salin perintah ADB**
-     banjur jalanake saka PC (`adb shell settings put global ...`).
-   - Game bakal di-force-stop; bukak maneh kanggo ndeleng asile.
-   - **Wangsulake asli** mbalekake setelan ANGLE kaya sadurunge.
+1. Unduh `app-release.apk` dari release `apk-latest` (universal — tanpa kode native; jalan di **armeabi-v7a**, **arm64-v8a**, x86/x86_64).
+2. Pasang (aktifkan **Instal aplikasi tidak dikenal**).
+3. **FPS Melayang**: buka aplikasi → nyalakan sakelar → beri izin **Tampilkan di atas aplikasi lain** (overlay).
+   Gelembung FPS langsung tampil; ketuk gelembung untuk ganti gaya Ringkas/Lengkap, seret untuk memindahkan, atur ukuran & opasitas dari kartu FPS.
+4. **Kualitas Tekstur** (butuh **root**, **Shizuku**, atau **ADB**):
+   - Pilih game → pilih level (Ringan/Retro/Blocky/Ekstrem) → **Terapkan**, atau **Salin perintah ADB** lalu jalankan dari PC.
+   - Game akan dihentikan paksa (force-stop); buka lagi untuk melihat hasilnya.
+   - **Pulihkan** mengembalikan setelan ANGLE seperti semula.
+5. **Launch Game**: tekan **Tambah** → masukkan package name atau pilih dari aplikasi terpasang → **Simpan**.
+   Ketuk game di daftar untuk langsung membuka; ikon tombol tempat sampah untuk menghapus.
 
-## Catetan teknis
+## Kompatibilitas
 
-- FPS diukur saka VSYNC layar (`Choreographer`, 500 ms) utawa `measured_fps` sysfs yen kebaca — dudu FPS internal game.
+- **minSdk 31 (Android 12)** sampai **targetSdk 37 (Android 18)**, compileSdk 37, JDK 17, AGP 9.5.3, Gradle 9.6.0.
+- Edge-to-edge (Android 15+) ditangani lewat window insets; izin overlay & notifikasi dicek saat runtime.
+- `QUERY_ALL_PACKAGES` dipakai untuk daftar aplikasi terpasang (picker & logo game).
+
+## Akses istimewa (Requires Shizuku / Root)
+
+Kualitas tekstur menulis `Settings.Global` sehingga butuh salah satu:
+
+- **Root** (`su`) — langsung dari aplikasi.
+- **Shizuku** (API 13.1.5, `moe.shizuku.manager.permission.API_V23`) — izin diminta dari aplikasi; jalankan Shizuku lewat Wireless Debugging/ADB, lalu setujui permintaan izin.
+- **ADB** — salin perintah dari aplikasi, jalankan di PC.
+
+## Catatan teknis
+
+- FPS diukur dari VSYNC layar (`Choreographer`, 500 ms) atau `measured_fps` sysfs bila terbaca — bukan FPS internal game.
 - Override ANGLE: `angle_gl_driver_selection_pkgs`, `angle_gl_driver_selection_values`, `angle_egl_features`
   (fitur: `forceNearestFiltering`, `forceNearestMipFiltering`, `forceNearest*`, `forceTextureLodOffset1`).
-- Mung ampuh kanggo game sing mlaku liwat ANGLE (OpenGL ES → ANGLE), umume Android 12+.
-- Kode app iki asli (MIT), ora njupuk kode/APK ZKMNEXT sing proprietary.
+- Hanya ampuh untuk game yang berjalan lewat ANGLE (OpenGL ES → ANGLE), umumnya Android 12+.
+- Kode aplikasi ini asli (MIT), tidak mengambil kode/APK proprietary ZKMNEXT. Kredit desain & fitur asal: ZKMNEXT GameSpace, TikTok [@lazpa_vibecoder](https://www.tiktok.com/@lazpa_vibecoder).

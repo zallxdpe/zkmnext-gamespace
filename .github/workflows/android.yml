@@ -33,13 +33,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install required SDK packages
+      - name: Prepare Android SDK (preinstalled on runner)
         run: |
-          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
-          yes | sdkmanager --licenses > /dev/null || true
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$(command -v sdkmanager || echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager")"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
+          ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -60,7 +60,7 @@ jobs:
           for f in *.apk; do
             echo "$f"
             unzip -l "$f" | grep -E 'lib/' || true
-            ( aapt2 dump badging "$f" 2>/dev/null || "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$f" ) | grep -E 'package:|native-code' || true
+            "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0/aapt" dump badging "$f" 2>/dev/null | grep -E 'package:|native-code' || true
             sha256sum "$f" >> SHA256SUMS.txt
           done
           cat SHA256SUMS.txt

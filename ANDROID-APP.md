@@ -10,7 +10,7 @@ APK dibuild otomatis karo GitHub Actions (`.github/workflows/android.yml`) lan d
 
 ## Pandhuan cepet
 
-1. Download `app-release-unsigned.apk` / `app-release.apk` saka release `apk-latest`.
+1. Download `app-release.apk` (universal — ora ana kode native, mlaku ing **armeabi-v7a**, **arm64-v8a**, x86/x86_64) saka release `apk-latest`.
 2. Instal (aktifake **Instal aplikasi ora dikenal**).
 3. **FPS melayang**: bukak app → idupake switch → wenehi izin **Tampil ing ndhuwur app liya** (overlay).
    Gelembung FPS langsung katon; ketuk kanggo ganti ringkas/lengkap, seret kanggo mindhah.

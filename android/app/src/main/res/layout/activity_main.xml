@@ -249,13 +249,13 @@
                     android:layout_marginTop="0dp"
                     android:contentDescription="Opasitas overlay"
                     app:labelBehavior="gone"
-                    app:stepSize="5"
+                    android:stepSize="5"
                     app:thumbColor="@color/accent"
                     app:trackColorActive="@color/accent"
                     app:trackColorInactive="@color/surface2"
-                    app:value="85"
-                    app:valueFrom="25"
-                    app:valueTo="100" />
+                    android:value="85"
+                    android:valueFrom="25"
+                    android:valueTo="100" />
 
                 <TextView
                     style="@style/Text.Gs.Caption"

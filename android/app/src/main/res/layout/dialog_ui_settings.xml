@@ -44,6 +44,8 @@
         </LinearLayout>
 
         <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
             android:id="@+id/swGlass"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

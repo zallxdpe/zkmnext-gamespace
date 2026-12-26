@@ -413,6 +413,8 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
                         android:id="@+id/swFps"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -784,6 +786,8 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
                         android:id="@+id/swSharp"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -819,6 +823,8 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
                         android:id="@+id/swDistance"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -988,6 +994,8 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
                         android:id="@+id/swAnimOff"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -1024,6 +1032,8 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
                         android:id="@+id/swStayAwake"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -1060,6 +1070,8 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
                         android:id="@+id/swPerfBatt"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -1096,6 +1108,8 @@
                     </LinearLayout>
 
                     <com.google.android.material.materialswitch.MaterialSwitch
+app:trackTint="@color/sw_track"
+                        app:thumbTint="@color/sw_thumb"
                         android:id="@+id/swGamePerf"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"

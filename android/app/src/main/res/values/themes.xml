@@ -39,7 +39,6 @@
         <item name="android:textColorSecondary">@color/text2</item>
         <item name="android:textColorHint">@color/muted</item>
         <item name="android:fontFamily">sans-serif</item>
-        <item name="materialSwitchStyle">@style/Widget.Gs.Switch</item>
     </style>
 
     <!-- Mode kaca: permukaan transparan -->
@@ -55,12 +54,6 @@
         <item name="colorSecondaryContainer">@color/surface2_glass</item>
         <item name="colorOutline">@color/stroke_glass</item>
         <item name="colorOutlineVariant">@color/stroke_glass</item>
-    </style>
-
-    <!-- Switch: track ijo nalika dicentang -->
-    <style name="Widget.Gs.Switch" parent="Widget.Material3.MaterialSwitch">
-        <item name="trackTint">@color/sw_track</item>
-        <item name="thumbTint">@color/sw_thumb</item>
     </style>
 
     <!-- Tema transparan untuk layar pilih titik -->

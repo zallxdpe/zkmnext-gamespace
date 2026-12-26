@@ -9,7 +9,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.ColorMatrix
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
@@ -670,12 +669,7 @@ class MainActivity : AppCompatActivity() {
                 runCatching {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         val r = blur.coerceAtLeast(1).toFloat()
-                        var e = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
-                        runCatching {
-                            val cm = ColorMatrix().apply { setSaturation(1.25f) }
-                            e = RenderEffect.createColorMatrixEffect(cm, e)
-                        }
-                        eff = e
+                        eff = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
                     } else {
                         // Fallback Android 8-10: cilikno bitmap banjur gedekno maneh (blur murah, enteng)
                         val d = b.bgWallpaper.drawable as? BitmapDrawable

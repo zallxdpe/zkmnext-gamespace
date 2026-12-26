@@ -91,7 +91,7 @@ class MacroAccessibilityService : AccessibilityService() {
                 return
             }
             val stroke = strokeOf(s) ?: continue
-            val cb = object : GestureDescription.GestureResultCallback() {
+            val cb = object : AccessibilityService.GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
                     if (it.hasNext()) runSteps(m, it)
                 }

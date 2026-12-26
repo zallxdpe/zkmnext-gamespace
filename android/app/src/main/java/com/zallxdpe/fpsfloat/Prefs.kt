@@ -118,11 +118,19 @@ class Prefs(context: Context) {
 
     // ---------- Tampilan (UI) ----------
 
-    fun uiGlass(): Boolean = sp.getBoolean("ui_glass", false)
+    fun uiGlass(): Boolean = sp.getBoolean("ui_glass", true)
 
     fun setUiGlass(v: Boolean) = sp.edit().putBoolean("ui_glass", v).apply()
 
     fun uiBlur(): Int = sp.getInt("ui_blur", 24)
 
     fun setUiBlur(v: Int) = sp.edit().putInt("ui_blur", v.coerceIn(0, 40)).apply()
+
+    /** Mode performa game (cmd game) aktif utawa ora — status kusen disimpen ngene. */
+    fun gamePerfOn(): Boolean = sp.getBoolean("game_perf_on", false)
+    fun setGamePerfOn(v: Boolean) = sp.edit().putBoolean("game_perf_on", v).apply()
+
+    /** Nilai low_power sakdurunge dipateni, supaya iso dibalekno pisan. */
+    fun battBackup(): String = sp.getString("batt_backup", "0") ?: "0"
+    fun setBattBackup(v: String) = sp.edit().putString("batt_backup", v).apply()
 }

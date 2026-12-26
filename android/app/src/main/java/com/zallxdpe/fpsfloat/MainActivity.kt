@@ -8,17 +8,24 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.ColorMatrix
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.app.ActivityManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.os.StatFs
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -30,6 +37,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import com.zallxdpe.fpsfloat.databinding.ActivityMainBinding
@@ -655,15 +663,72 @@ class MainActivity : AppCompatActivity() {
     private fun applyGlassVisual() {
         if (!prefs.uiGlass()) return
         val blur = prefs.uiBlur()
-        // RenderEffect mungil ana ing API 31+, HP lawas cukup tirai tipis wae.
-        if (blur > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
-                b.bgWallpaper.setRenderEffect(
-                    RenderEffect.createBlurEffect(blur.toFloat(), blur.toFloat(), Shader.TileMode.CLAMP)
-                )
+        if (blur > 0) {
+            runBg {
+                var eff: RenderEffect? = null
+                var fallback: Bitmap? = null
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val r = blur.coerceAtLeast(1).toFloat()
+                        var e = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP)
+                        runCatching {
+                            val cm = ColorMatrix().apply { setSaturation(1.25f) }
+                            e = RenderEffect.createColorMatrixEffect(cm, e)
+                        }
+                        eff = e
+                    } else {
+                        // Fallback Android 8-10: cilikno bitmap banjur gedekno maneh (blur murah, enteng)
+                        val d = b.bgWallpaper.drawable as? BitmapDrawable
+                        val src = d?.bitmap
+                        if (src != null && !src.isRecycled) {
+                            val w = (src.width / 6).coerceAtLeast(16)
+                            val h = (src.height / 6).coerceAtLeast(16)
+                            fallback = Bitmap.createScaledBitmap(
+                                Bitmap.createScaledBitmap(src, w, h, true), src.width, src.height, true,
+                            )
+                        }
+                    }
+                }
+                runOnUiThread {
+                    runCatching {
+                        if (eff != null) b.bgWallpaper.setRenderEffect(eff)
+                        else fallback?.let { b.bgWallpaper.setImageBitmap(it) }
+                    }
+                }
             }
         }
-        b.bgScrim.background?.mutate()?.alpha = 115
+        b.bgScrim.background?.mutate()?.alpha = 105
+        applyGlassCards(b.root as ViewGroup)
+    }
+
+    /** Kartu kaca cair: isi bening, garis cahya 1dp, sheen gradient. */
+    private fun applyGlassCards(vg: ViewGroup) {
+        val fill = 0x80141A16.toInt()
+        val stroke = 0x2EFFFFFF.toInt()
+        for (i in 0 until vg.childCount) {
+            val c = vg.getChildAt(i)
+            if (c is MaterialCardView) {
+                runCatching {
+                    c.setCardBackgroundColor(fill)
+                    c.strokeColor = stroke
+                    c.strokeWidth = dp(1f).toInt().coerceAtLeast(1)
+                    c.radius = dp(20f)
+                    c.foreground = sheenDrawable()
+                }
+            } else if (c is ViewGroup) applyGlassCards(c)
+        }
+    }
+
+    private fun dp(v: Float): Float = v * resources.displayMetrics.density
+
+    private fun sheenDrawable(): GradientDrawable {
+        val g = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0x14FFFFFF, 0x00FFFFFF, 0x0AFFFFFF),
+        )
+        g.shape = GradientDrawable.RECTANGLE
+        g.cornerRadius = dp(20f)
+        return g
     }
 
     private fun showUiSettingsDialog() {
@@ -919,12 +984,26 @@ class MainActivity : AppCompatActivity() {
     // ====================== MODE LANCAR (HP LOW-END) ======================
 
     private var suppressAnimSwitch = false
+    private var suppressPerfSwitch = false
 
     private fun setupPerfCard() {
         b.btnCleanRam.setOnClickListener { cleanRam() }
+        b.btnTrimCaches.setOnClickListener { trimCaches() }
         b.swAnimOff.setOnCheckedChangeListener { _, checked ->
             if (suppressAnimSwitch) return@setOnCheckedChangeListener
             setAnimScale(if (checked) "0.0" else "1.0")
+        }
+        b.swPerfBatt.setOnCheckedChangeListener { _, checked ->
+            if (suppressPerfSwitch) return@setOnCheckedChangeListener
+            setBattSaver(checked)
+        }
+        b.swStayAwake.setOnCheckedChangeListener { _, checked ->
+            if (suppressPerfSwitch) return@setOnCheckedChangeListener
+            setStayAwake(checked)
+        }
+        b.swGamePerf.setOnCheckedChangeListener { _, checked ->
+            if (suppressPerfSwitch) return@setOnCheckedChangeListener
+            setGamePerf(checked)
         }
     }
 
@@ -959,6 +1038,45 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun trimCaches() {
+        b.btnTrimCaches.isEnabled = false
+        runBg {
+            val dir = Environment.getDataDirectory().path
+            val before = runCatching { StatFs(dir).availableBytes }.getOrDefault(0L)
+            val mode = Shell.mode(this)
+            val res = if (mode == Shell.Mode.NONE) null else Shell.run(this, "cmd package trim-caches 1024M")
+            try {
+                Thread.sleep(500)
+            } catch (_: InterruptedException) {
+            }
+            val after = runCatching { StatFs(dir).availableBytes }.getOrDefault(0L)
+            runOnUiThread {
+                b.btnTrimCaches.isEnabled = true
+                when {
+                    mode == Shell.Mode.NONE -> showPerfAdbDialog(
+                        "Rampingke cache",
+                        "adb shell cmd package trim-caches 1024M",
+                    )
+                    res == null || res.result.code != 0 -> {
+                        val msg = res?.let { it.result.output.ifEmpty { "kode ${it.result.code}" } } ?: "ora dingerteni"
+                        toast("Gagal rampingke cache: $msg")
+                    }
+                    else -> {
+                        val freed = (after - before) / (1024L * 1024L)
+                        toast(if (freed > 0) "Cache dirampingke, ruang bebas +$freed MB" else "Cache dirampingke")
+                        syncPerfUi()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun resetSwitch(sw: com.google.android.material.materialswitch.MaterialSwitch) {
+        suppressPerfSwitch = true
+        sw.isChecked = false
+        suppressPerfSwitch = false
     }
 
     private fun setAnimScale(v: String) {
@@ -998,6 +1116,95 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setBattSaver(on: Boolean) {
+        runBg {
+            val mode = Shell.mode(this)
+            if (mode == Shell.Mode.NONE) {
+                runOnUiThread {
+                    showPerfAdbDialog(
+                        "Matikan hemat baterai",
+                        "adb shell settings put global low_power 0",
+                    )
+                    resetSwitch(b.swPerfBatt)
+                }
+                return@runBg
+            }
+            if (on) {
+                val cur = Shell.run(this, "settings get global low_power").result.output.trim()
+                if (cur == "1" || cur == "0") prefs.setBattBackup(cur)
+            }
+            val target = if (on) "0" else prefs.battBackup().ifEmpty { "0" }
+            val r = Shell.run(this, "settings put global low_power $target")
+            runOnUiThread {
+                if (r.result.code != 0) {
+                    toast("Gagal ngubah hemat baterai: ${r.result.output.ifEmpty { "kode ${r.result.code}" }}")
+                    resetSwitch(b.swPerfBatt)
+                } else {
+                    toast(if (on) "Hemat baterai mati, CPU mbebas" else "Hemat baterai urung normal")
+                    syncPerfUi()
+                }
+            }
+        }
+    }
+
+    private fun setStayAwake(on: Boolean) {
+        runBg {
+            val mode = Shell.mode(this)
+            if (mode == Shell.Mode.NONE) {
+                runOnUiThread {
+                    showPerfAdbDialog(
+                        "Layar tetap urip saat ngecas",
+                        "adb shell settings put global stay_on_while_plugged_in 3",
+                    )
+                    resetSwitch(b.swStayAwake)
+                }
+                return@runBg
+            }
+            val r = Shell.run(this, "settings put global stay_on_while_plugged_in ${if (on) "3" else "0"}")
+            runOnUiThread {
+                if (r.result.code != 0) {
+                    toast("Gagal ngubah setelan cas: ${r.result.output.ifEmpty { "kode ${r.result.code}" }}")
+                    resetSwitch(b.swStayAwake)
+                } else {
+                    toast(if (on) "Layar ora bakal mati nalika ngecas" else "Layar normal maneh nalika ngecas")
+                    syncPerfUi()
+                }
+            }
+        }
+    }
+
+    private fun setGamePerf(on: Boolean) {
+        runBg {
+            val mode = Shell.mode(this)
+            val games = prefs.games()
+            val blocked = mode == Shell.Mode.NONE || Build.VERSION.SDK_INT < Build.VERSION_CODES.S || games.isEmpty()
+            if (blocked) {
+                runOnUiThread {
+                    when {
+                        mode == Shell.Mode.NONE -> showPerfAdbDialog(
+                            "Mode performa game",
+                            "adb shell cmd game set --mode 3 <package.game>",
+                        )
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> toast("Mode performa game butuh Android 12+")
+                        else -> toast("Tambahke game dhisik ing kartu Launch Game")
+                    }
+                    resetSwitch(b.swGamePerf)
+                }
+                return@runBg
+            }
+            val target = if (on) "3" else "1"
+            var ok = 0
+            for (pkg in games) {
+                if (Shell.run(this, "cmd game set --mode $target $pkg").result.code == 0) ok++
+            }
+            runOnUiThread {
+                prefs.setGamePerfOn(on)
+                toast(if (on) "Performa aktif ing $ok/${games.size} game" else "Game balek normal ($ok/${games.size})")
+                syncPerfUi()
+            }
+        }
+    }
+
     private fun syncPerfUi() {
         val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
@@ -1006,17 +1213,31 @@ class MainActivity : AppCompatActivity() {
         b.tvRam.text = String.format(java.util.Locale.US, "RAM bebas %.1f GB saka %.1f GB", freeGb, totalGb)
         runBg {
             val mode = Shell.mode(this)
-            val off: Boolean?
-            if (mode == Shell.Mode.NONE) {
-                off = null
-            } else {
-                val r = Shell.run(this, "settings get global window_animation_scale")
-                val f = r.result.output.trim().toFloatOrNull()
-                off = f != null && f <= 0.01f
+            var anim: Boolean? = null
+            var batt: Boolean? = null
+            var stay: Boolean? = null
+            if (mode != Shell.Mode.NONE) {
+                val r = Shell.run(
+                    this,
+                    "echo A=\$(settings get global window_animation_scale); " +
+                        "echo B=\$(settings get global low_power); " +
+                        "echo C=\$(settings get global stay_on_while_plugged_in)",
+                )
+                val o = r.result.output
+                fun grab(k: String): String? = o.lineSequence()
+                    .firstOrNull { it.startsWith("$k=") }
+                    ?.substringAfter('=')?.trim()
+                anim = grab("A")?.toFloatOrNull()?.let { it <= 0.01f }
+                batt = grab("B")?.let { it != "1" }
+                stay = grab("C")?.let { it == "3" }
             }
+            val aAnim = anim
+            val aBatt = batt
+            val aStay = stay
+            val perfOn = prefs.gamePerfOn()
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                if (off == null) {
+                if (aAnim == null) {
                     b.swAnimOff.isEnabled = false
                     b.tvAnimStatus.text = "Butuh root / Shizuku (bisa uga ADB)"
                     suppressAnimSwitch = true
@@ -1024,10 +1245,32 @@ class MainActivity : AppCompatActivity() {
                     suppressAnimSwitch = false
                 } else {
                     b.swAnimOff.isEnabled = true
-                    b.tvAnimStatus.text = if (off) "Animasi mati, hemat tenaga HP low-end" else "Animasi aktif"
+                    b.tvAnimStatus.text = if (aAnim) "Animasi mati, hemat HP low-end" else "Animasi aktif"
                     suppressAnimSwitch = true
-                    b.swAnimOff.isChecked = off
+                    b.swAnimOff.isChecked = aAnim
                     suppressAnimSwitch = false
+                }
+                if (aBatt == null || aStay == null) {
+                    b.swPerfBatt.isEnabled = false
+                    b.swStayAwake.isEnabled = false
+                    resetSwitch(b.swPerfBatt)
+                    resetSwitch(b.swStayAwake)
+                } else {
+                    b.swPerfBatt.isEnabled = true
+                    b.swStayAwake.isEnabled = true
+                    suppressPerfSwitch = true
+                    b.swPerfBatt.isChecked = aBatt
+                    b.swStayAwake.isChecked = aStay
+                    suppressPerfSwitch = false
+                }
+                b.swGamePerf.isEnabled = mode != Shell.Mode.NONE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                suppressPerfSwitch = true
+                b.swGamePerf.isChecked = perfOn
+                suppressPerfSwitch = false
+                b.tvPerfStatus.text = when {
+                    mode == Shell.Mode.NONE -> "Tweaks butuh root utawa Shizuku — aktifke lewat strip ing ndhuwur"
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> "Mode performa game butuh Android 12+; tweak liyane siap"
+                    else -> "Shizuku/root siap: tweak lancar bisa dieksekusi"
                 }
             }
         }

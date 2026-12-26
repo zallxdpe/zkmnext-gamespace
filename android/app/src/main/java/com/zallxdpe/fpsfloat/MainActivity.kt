@@ -42,7 +42,6 @@ import com.google.android.material.slider.Slider
 import com.zallxdpe.fpsfloat.databinding.ActivityMainBinding
 import com.zallxdpe.fpsfloat.databinding.DialogAddGameBinding
 import com.zallxdpe.fpsfloat.databinding.DialogAppPickerBinding
-import com.zallxdpe.fpsfloat.databinding.DialogMacroBinding
 import com.zallxdpe.fpsfloat.databinding.DialogUiSettingsBinding
 import rikka.shizuku.Shizuku
 import java.util.concurrent.Executors
@@ -56,10 +55,6 @@ class MainActivity : AppCompatActivity() {
     private val bg = Executors.newSingleThreadExecutor()
     private var suppressSwitch = false
 
-    private var suppressMacroSwitch = false
-    private lateinit var macrosAdapter: MacrosAdapter
-    private var macroVb: DialogMacroBinding? = null
-    private var pickMode = 0 // 0 = tidak ada, 1 = ketuk, 2 = geser awal, 3 = geser akhir
 
     private val overlayPermLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -108,7 +103,6 @@ class MainActivity : AppCompatActivity() {
         setupFpsCard()
         setupTextureCard()
         setupGamesCard()
-        setupMacroCard()
         setupStatusCard()
         setupPerfCard()
         setupAboutCard()
@@ -124,8 +118,6 @@ class MainActivity : AppCompatActivity() {
         syncOverlayUi()
         syncTextureUi()
         refreshGames()
-        refreshMacros()
-        syncMacroUi()
         refreshStatusRows()
         syncPerfUi()
         updateEnvStatus()
@@ -748,233 +740,6 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    // ====================== MAKRO & KEYMAPPER ======================
-
-    private fun setupMacroCard() {
-        macrosAdapter = MacrosAdapter(
-            onEdit = { showMacroDialog(it) },
-            onDelete = { confirmDeleteMacro(it) },
-        )
-        b.rvMacros.layoutManager = LinearLayoutManager(this)
-        b.rvMacros.adapter = macrosAdapter
-        b.btnAddMacro.setOnClickListener { showMacroDialog(null) }
-        b.btnMacroAcc.setOnClickListener {
-            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                .onFailure { toast("Tidak bisa membuka setelan aksesibilitas") }
-        }
-        b.swMacroButtons.setOnCheckedChangeListener { _, checked ->
-            if (suppressMacroSwitch) return@setOnCheckedChangeListener
-            if (checked) {
-                if (!Settings.canDrawOverlays(this)) {
-                    syncMacroUi()
-                    toast("Izinkan tampilan di atas aplikasi dulu")
-                    openOverlaySettings()
-                } else {
-                    prefs.setMacroButtonsOn(true)
-                    requestNotifIfNeeded()
-                    runCatching {
-                        ContextCompat.startForegroundService(
-                            this, Intent(this, MacroOverlayService::class.java)
-                        )
-                    }.onFailure { toast("Gagal memulai tombol makro: ${it.message ?: "tidak diketahui"}") }
-                }
-            } else {
-                prefs.setMacroButtonsOn(false)
-                stopService(Intent(this, MacroOverlayService::class.java))
-            }
-            syncMacroUi()
-        }
-    }
-
-    private fun syncMacroUi() {
-        val acc = MacroAccessibilityService.isAvailable(this)
-        val canOverlay = Settings.canDrawOverlays(this)
-        suppressMacroSwitch = true
-        b.swMacroButtons.isChecked = prefs.isMacroButtonsOn() && canOverlay
-        suppressMacroSwitch = false
-        b.btnMacroAcc.isVisible = !acc
-        if (acc) {
-            b.tvMacroAcc.text = "Aksesibilitas aktif - gestur makro siap dijalankan"
-            b.tvMacroAcc.setTextColor(ContextCompat.getColor(this, R.color.accent))
-        } else {
-            b.tvMacroAcc.text = "Aksesibilitas belum aktif - wajib untuk menyuntikkan ketukan/geseran"
-            b.tvMacroAcc.setTextColor(ContextCompat.getColor(this, R.color.warn))
-        }
-    }
-
-    private fun refreshMacros() {
-        val list = prefs.macros()
-        macrosAdapter.submit(list)
-        b.tvMacrosEmpty.isVisible = list.isEmpty()
-    }
-
-    private fun macroRefreshOverlay() {
-        if (!prefs.isMacroButtonsOn() || !Settings.canDrawOverlays(this)) return
-        runCatching {
-            ContextCompat.startForegroundService(
-                this,
-                Intent(this, MacroOverlayService::class.java)
-                    .setAction(MacroOverlayService.ACTION_REFRESH),
-            )
-        }
-    }
-
-    private fun confirmDeleteMacro(m: Macro) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle("Hapus makro")
-            .setMessage("Hapus tombol \"${m.label}\"?")
-            .setNegativeButton("Batal", null)
-            .setPositiveButton("Hapus") { _, _ ->
-                prefs.setMacros(prefs.macros().filter { it.id != m.id })
-                MacroAccessibilityService.cancelAll()
-                refreshMacros()
-                macroRefreshOverlay()
-            }
-            .show()
-    }
-
-    private fun showMacroDialog(existing: Macro?) {
-        val vb = DialogMacroBinding.inflate(layoutInflater)
-        macroVb = vb
-        if (existing != null) {
-            vb.etLabel.setText(existing.label)
-            val s0 = existing.steps.firstOrNull()
-            when {
-                existing.steps.size == 1 && s0?.type == "tap" -> {
-                    vb.tgMode.check(R.id.btnModeTap)
-                    vb.etX.setText(s0.x1.toString())
-                    vb.etY.setText(s0.y1.toString())
-                }
-                existing.steps.size == 1 && s0?.type == "swipe" -> {
-                    vb.tgMode.check(R.id.btnModeSwipe)
-                    vb.etX1.setText(s0.x1.toString())
-                    vb.etY1.setText(s0.y1.toString())
-                    vb.etX2.setText(s0.x2.toString())
-                    vb.etY2.setText(s0.y2.toString())
-                    vb.etDur.setText(s0.ms.toString())
-                }
-                else -> {
-                    vb.tgMode.check(R.id.btnModeSeq)
-                    vb.etScript.setText(Macro.toScript(existing.steps))
-                }
-            }
-            vb.swRepeat.isChecked = existing.repeat
-            vb.etRepeatMs.setText(existing.repeatMs.toString())
-        } else {
-            vb.tgMode.check(R.id.btnModeTap)
-            vb.etDur.setText("200")
-            vb.etRepeatMs.setText("120")
-        }
-        syncMacroModeGroups(vb)
-        vb.tgMode.addOnButtonCheckedListener { _, _, _ -> syncMacroModeGroups(vb) }
-        vb.btnPickTap.setOnClickListener { armPick(1) }
-        vb.btnPickSwipe.setOnClickListener { armPick(2) }
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(if (existing == null) "Tambah makro" else "Ubah makro")
-            .setView(vb.root)
-            .setPositiveButton(if (existing == null) "Tambah" else "Simpan", null)
-            .setNegativeButton("Batal") { _, _ -> macroVb = null }
-            .create()
-        dialog.show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val err = saveMacro(vb, existing)
-            if (err != null) {
-                vb.tvMacroError.text = err
-                vb.tvMacroError.isVisible = true
-            } else {
-                macroVb = null
-                dialog.dismiss()
-            }
-        }
-    }
-
-    private fun syncMacroModeGroups(vb: DialogMacroBinding) {
-        vb.gTap.isVisible = vb.tgMode.checkedButtonId == R.id.btnModeTap
-        vb.gSwipe.isVisible = vb.tgMode.checkedButtonId == R.id.btnModeSwipe
-        vb.gSeq.isVisible = vb.tgMode.checkedButtonId == R.id.btnModeSeq
-    }
-
-    private fun saveMacro(vb: DialogMacroBinding, existing: Macro?): String? {
-        val label = vb.etLabel.text?.toString()?.trim().orEmpty().ifEmpty { "Tombol" }
-        val mode = vb.tgMode.checkedButtonId
-        val steps: List<MacroStep> = when (mode) {
-            R.id.btnModeTap -> {
-                val x = vb.etX.text?.toString()?.toIntOrNull()
-                val y = vb.etY.text?.toString()?.toIntOrNull()
-                if (x == null || y == null || x < 0 || y < 0) {
-                    return "Isi koordinat X dan Y (atau pakai Pilih titik di layar)."
-                }
-                listOf(MacroStep("tap", x, y))
-            }
-            R.id.btnModeSwipe -> {
-                val x1 = vb.etX1.text?.toString()?.toIntOrNull()
-                val y1 = vb.etY1.text?.toString()?.toIntOrNull()
-                val x2 = vb.etX2.text?.toString()?.toIntOrNull()
-                val y2 = vb.etY2.text?.toString()?.toIntOrNull()
-                val dur = vb.etDur.text?.toString()?.toLongOrNull() ?: 200L
-                if (x1 == null || y1 == null || x2 == null || y2 == null) {
-                    return "Isi titik awal dan akhir geseran."
-                }
-                listOf(MacroStep("swipe", x1, y1, x2, y2, dur.coerceIn(80L, 60000L)))
-            }
-            else -> {
-                val parsed = Macro.parseScript(vb.etScript.text?.toString().orEmpty())
-                if (parsed.isEmpty()) {
-                    return "Urutan kosong. Format: tap 540,800; wait 100; swipe 100,400 100,900 200"
-                }
-                parsed
-            }
-        }
-        val repeatMs = vb.etRepeatMs.text?.toString()?.toLongOrNull() ?: 120L
-        val macro = Macro(
-            existing?.id ?: System.currentTimeMillis(),
-            label,
-            steps,
-            vb.swRepeat.isChecked,
-            repeatMs.coerceAtLeast(50L),
-        )
-        val list = prefs.macros().toMutableList()
-        val idx = list.indexOfFirst { it.id == macro.id }
-        if (idx >= 0) list[idx] = macro else list.add(macro)
-        prefs.setMacros(list)
-        refreshMacros()
-        macroRefreshOverlay()
-        return null
-    }
-
-    /** Buka layar transparan untuk memilih titik koordinat. */
-    private fun armPick(mode: Int) {
-        pickMode = mode
-        PickPointActivity.onPicked = { x, y -> onPointPicked(x, y) }
-        startActivity(Intent(this, PickPointActivity::class.java))
-    }
-
-    private fun onPointPicked(x: Int, y: Int) {
-        runOnUiThread {
-            val vb = macroVb ?: return@runOnUiThread
-            when (pickMode) {
-                1 -> {
-                    vb.etX.setText(x.toString())
-                    vb.etY.setText(y.toString())
-                }
-                2 -> {
-                    vb.etX1.setText(x.toString())
-                    vb.etY1.setText(y.toString())
-                    pickMode = 3
-                    toast("Titik awal: $x,$y - sekarang ketuk titik akhir")
-                    startActivity(Intent(this, PickPointActivity::class.java))
-                }
-                3 -> {
-                    vb.etX2.setText(x.toString())
-                    vb.etY2.setText(y.toString())
-                }
-            }
-        }
-    }
-
-    // ====================== STATUS & IZIN ======================
-
     // ====================== MODE LANCAR (HP LOW-END) ======================
 
     private var suppressAnimSwitch = false
@@ -1288,10 +1053,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupStatusCard() {
         b.rowIzinOverlay.setOnClickListener { openOverlaySettings() }
-        b.rowIzinAcc.setOnClickListener {
-            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                .onFailure { toast("Tidak bisa membuka setelan aksesibilitas") }
-        }
         b.rowIzinNotif.setOnClickListener {
             runCatching {
                 startActivity(
@@ -1320,8 +1081,6 @@ class MainActivity : AppCompatActivity() {
     private fun refreshStatusRows() {
         val canOverlay = Settings.canDrawOverlays(this)
         setRow(b.dotIzinOverlay, b.tvIzinOverlay, canOverlay, "Diizinkan", "Belum diizinkan - ketuk untuk izinkan")
-        val acc = MacroAccessibilityService.isAvailable(this)
-        setRow(b.dotIzinAcc, b.tvIzinAcc, acc, "Aktif", "Belum aktif - ketuk untuk buka setelan")
         val notif = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED

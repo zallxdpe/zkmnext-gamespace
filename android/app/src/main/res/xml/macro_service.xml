@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes=""
-    android:accessibilityFeedbackType="feedbackGeneric"
-    android:canPerformGestures="true"
-    android:description="@string/macro_service_desc"
-    android:notificationTimeout="100"
-    android:summary="@string/macro_service_summary" />

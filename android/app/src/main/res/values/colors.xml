@@ -14,4 +14,9 @@
     <color name="danger">#FF7A7A</color>
     <color name="badge_bg">#152B23</color>
     <color name="icon_bg">#0E1B16</color>
+    <!-- Mode kaca (transparan) -->
+    <color name="surface_glass">#B3181F1B</color>
+    <color name="surface2_glass">#CC1E2621</color>
+    <color name="stroke_glass">#593D4A42</color>
+    <color name="scrim_base">#D90B100D</color>
 </resources>

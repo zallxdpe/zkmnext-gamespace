@@ -77,4 +77,52 @@ class Prefs(context: Context) {
     fun removeGame(pkg: String) {
         setGames(games().filter { it != pkg })
     }
+
+    // ---------- Makro / keymapper ----------
+
+    fun macros(): List<Macro> {
+        val raw = sp.getString("macros", null) ?: return emptyList()
+        return runCatching {
+            val arr = org.json.JSONArray(raw)
+            (0 until arr.length()).map { Macro.fromJson(arr.getJSONObject(it)) }
+        }.getOrDefault(emptyList())
+    }
+
+    fun setMacros(list: List<Macro>) {
+        val arr = org.json.JSONArray()
+        for (m in list) arr.put(m.toJson())
+        sp.edit().putString("macros", arr.toString()).apply()
+    }
+
+    fun macroPos(id: Long): Pair<Int, Int>? {
+        val raw = sp.getString("macro_pos", null) ?: return null
+        return runCatching {
+            val o = org.json.JSONObject(raw)
+            if (o.has(id.toString())) {
+                val po = o.getJSONObject(id.toString())
+                Pair(po.getInt("x"), po.getInt("y"))
+            } else null
+        }.getOrNull()
+    }
+
+    fun setMacroPos(id: Long, x: Int, y: Int) {
+        val raw = sp.getString("macro_pos", null) ?: "{}"
+        val o = runCatching { org.json.JSONObject(raw) }.getOrDefault(org.json.JSONObject())
+        o.put(id.toString(), org.json.JSONObject().put("x", x).put("y", y))
+        sp.edit().putString("macro_pos", o.toString()).apply()
+    }
+
+    fun isMacroButtonsOn(): Boolean = sp.getBoolean("macro_buttons_on", false)
+
+    fun setMacroButtonsOn(v: Boolean) = sp.edit().putBoolean("macro_buttons_on", v).apply()
+
+    // ---------- Tampilan (UI) ----------
+
+    fun uiGlass(): Boolean = sp.getBoolean("ui_glass", false)
+
+    fun setUiGlass(v: Boolean) = sp.edit().putBoolean("ui_glass", v).apply()
+
+    fun uiBlur(): Int = sp.getInt("ui_blur", 24)
+
+    fun setUiBlur(v: Int) = sp.edit().putInt("ui_blur", v.coerceIn(0, 40)).apply()
 }

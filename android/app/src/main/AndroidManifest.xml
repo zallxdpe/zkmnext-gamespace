@@ -52,6 +52,35 @@
                 android:value="Floating FPS monitor overlay displayed above games" />
         </service>
 
+        <service
+            android:name=".MacroOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Floating macro buttons overlay displayed above games" />
+        </service>
+
+        <service
+            android:name=".MacroAccessibilityService"
+            android:exported="true"
+            android:label="GameSpace Lite - Makro">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/macro_service" />
+        </service>
+
+        <activity
+            android:name=".PickPointActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.FpsFloat.Translucent" />
+
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

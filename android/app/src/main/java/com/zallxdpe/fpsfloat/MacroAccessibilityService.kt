@@ -7,7 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.GestureDescription
+import android.accessibilityservice.GestureDescription
 
 /**
  * Layanan aksesibilitas untuk menyuntikkan gestur makro ke aplikasi lain

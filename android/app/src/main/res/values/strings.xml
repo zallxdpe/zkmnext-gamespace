@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GameSpace Lite</string>
-    <string name="macro_service_summary">GameSpace Lite — Makro</string>
+    <string name="app_name">Super Low Graphics</string>
+    <string name="macro_service_summary">Super Low Graphics — Makro</string>
     <string name="macro_service_desc">Menyuntikkan ketukan dan geseran makro dari tombol melayang ke aplikasi mana pun.</string>
 </resources>

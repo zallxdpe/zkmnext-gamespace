@@ -204,7 +204,7 @@ class MacroOverlayService : Service() {
         if (!MacroAccessibilityService.isAvailable(this)) {
             Toast.makeText(
                 this,
-                "Aktifkan aksesibilitas GameSpace Lite dulu di Setelan",
+                "Aktifkan aksesibilitas Super Low Graphics dulu di Setelan",
                 Toast.LENGTH_LONG,
             ).show()
             return

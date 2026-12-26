@@ -9,11 +9,11 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.zallxdpe.fpsfloat"
-        minSdk = 31
+        applicationId = "com.apzal.ganteng.dewek"
+        minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "2.2.0"
+        versionCode = 5
+        versionName = "2.3.0"
     }
 
     buildTypes {

@@ -12,6 +12,7 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.app.ActivityManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -102,6 +103,7 @@ class MainActivity : AppCompatActivity() {
         setupGamesCard()
         setupMacroCard()
         setupStatusCard()
+        setupPerfCard()
         setupAboutCard()
         b.stripEnv.setOnClickListener { onEnvClick() }
         b.btnUiSettings.setOnClickListener { showUiSettingsDialog() }
@@ -118,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         refreshMacros()
         syncMacroUi()
         refreshStatusRows()
+        syncPerfUi()
         updateEnvStatus()
     }
 
@@ -652,7 +655,8 @@ class MainActivity : AppCompatActivity() {
     private fun applyGlassVisual() {
         if (!prefs.uiGlass()) return
         val blur = prefs.uiBlur()
-        if (blur > 0) {
+        // RenderEffect mungil ana ing API 31+, HP lawas cukup tirai tipis wae.
+        if (blur > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
                 b.bgWallpaper.setRenderEffect(
                     RenderEffect.createBlurEffect(blur.toFloat(), blur.toFloat(), Shader.TileMode.CLAMP)
@@ -911,6 +915,139 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ====================== STATUS & IZIN ======================
+
+    // ====================== MODE LANCAR (HP LOW-END) ======================
+
+    private var suppressAnimSwitch = false
+
+    private fun setupPerfCard() {
+        b.btnCleanRam.setOnClickListener { cleanRam() }
+        b.swAnimOff.setOnCheckedChangeListener { _, checked ->
+            if (suppressAnimSwitch) return@setOnCheckedChangeListener
+            setAnimScale(if (checked) "0.0" else "1.0")
+        }
+    }
+
+    private fun cleanRam() {
+        b.btnCleanRam.isEnabled = false
+        runBg {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val before = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+            val mode = Shell.mode(this)
+            val res = if (mode == Shell.Mode.NONE) null else Shell.run(this, "am kill-all")
+            try {
+                Thread.sleep(600)
+            } catch (_: InterruptedException) {
+            }
+            val after = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+            runOnUiThread {
+                b.btnCleanRam.isEnabled = true
+                when {
+                    mode == Shell.Mode.NONE -> showPerfAdbDialog(
+                        "Bersihkan RAM",
+                        "adb shell am kill-all",
+                    )
+                    res == null || res.result.code != 0 -> {
+                        val msg = res?.let { it.result.output.ifEmpty { "kode ${it.result.code}" } } ?: "ora dingerteni"
+                        toast("Gagal bersihkan RAM: $msg")
+                    }
+                    else -> {
+                        val freed = (after.availMem - before.availMem) / (1024L * 1024L)
+                        toast("RAM dibereske, bebas +$freed MB")
+                        syncPerfUi()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setAnimScale(v: String) {
+        runBg {
+            val mode = Shell.mode(this)
+            if (mode == Shell.Mode.NONE) {
+                runOnUiThread {
+                    showPerfAdbDialog(
+                        "Matikan animasi sistem",
+                        "adb shell settings put global window_animation_scale $v\n" +
+                            "adb shell settings put global transition_animation_scale $v\n" +
+                            "adb shell settings put global animator_duration_scale $v",
+                    )
+                    suppressAnimSwitch = true
+                    b.swAnimOff.isChecked = false
+                    suppressAnimSwitch = false
+                }
+                return@runBg
+            }
+            val r = Shell.run(
+                this,
+                "settings put global window_animation_scale $v && " +
+                    "settings put global transition_animation_scale $v && " +
+                    "settings put global animator_duration_scale $v",
+            )
+            runOnUiThread {
+                if (r.result.code != 0) {
+                    toast("Gagal ngubah animasi: ${r.result.output.ifEmpty { "kode ${r.result.code}" }}")
+                    suppressAnimSwitch = true
+                    b.swAnimOff.isChecked = false
+                    suppressAnimSwitch = false
+                } else {
+                    toast(if (v == "0.0") "Animasi sistem mati, UI luwih cepet" else "Animasi sistem urung normal")
+                    syncPerfUi()
+                }
+            }
+        }
+    }
+
+    private fun syncPerfUi() {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val mi = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
+        val freeGb = mi.availMem / 1073741824.0
+        val totalGb = mi.totalMem / 1073741824.0
+        b.tvRam.text = String.format(java.util.Locale.US, "RAM bebas %.1f GB saka %.1f GB", freeGb, totalGb)
+        runBg {
+            val mode = Shell.mode(this)
+            val off: Boolean?
+            if (mode == Shell.Mode.NONE) {
+                off = null
+            } else {
+                val r = Shell.run(this, "settings get global window_animation_scale")
+                val f = r.result.output.trim().toFloatOrNull()
+                off = f != null && f <= 0.01f
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (off == null) {
+                    b.swAnimOff.isEnabled = false
+                    b.tvAnimStatus.text = "Butuh root / Shizuku (bisa uga ADB)"
+                    suppressAnimSwitch = true
+                    b.swAnimOff.isChecked = false
+                    suppressAnimSwitch = false
+                } else {
+                    b.swAnimOff.isEnabled = true
+                    b.tvAnimStatus.text = if (off) "Animasi mati, hemat tenaga HP low-end" else "Animasi aktif"
+                    suppressAnimSwitch = true
+                    b.swAnimOff.isChecked = off
+                    suppressAnimSwitch = false
+                }
+            }
+        }
+    }
+
+    private fun showPerfAdbDialog(title: String, cmds: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setMessage(
+                "Butuh akses root / Shizuku. Tanpa iku, jalanke lewat ADB saka PC:\n\n$cmds\n\n" +
+                    "Arep tanpa PC? Aktifke Shizuku (wireless debugging) ing HP, banjur bukak maneh aplikasi iki."
+            )
+            .setNegativeButton("Tutup", null)
+            .setPositiveButton("Salin printah") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("slg_cmd", cmds))
+                toast("Printah disalin")
+            }
+            .show()
+    }
 
     private fun setupStatusCard() {
         b.rowIzinOverlay.setOnClickListener { openOverlaySettings() }

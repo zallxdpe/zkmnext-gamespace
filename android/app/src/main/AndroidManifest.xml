@@ -64,7 +64,7 @@
         <service
             android:name=".MacroAccessibilityService"
             android:exported="true"
-            android:label="GameSpace Lite - Makro">
+            android:label="Super Low Graphics - Makro">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>

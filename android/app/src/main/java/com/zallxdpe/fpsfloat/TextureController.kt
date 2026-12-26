@@ -1,6 +1,7 @@
 package com.zallxdpe.fpsfloat
 
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 
 /**
@@ -125,6 +126,33 @@ object TextureController {
         "[!] Belum ada akses root atau Shizuku. Izinkan Shizuku (atau aktifkan root), lalu coba lagi — " +
             "atau salin perintah ADB untuk dijalankan dari PC.\n"
 
+    /**
+     * Status dukungan ANGLE di perangkat ini.
+     * Android 12+ memilih driver ANGLE per-aplikasi lewat Settings.Global, dan driver
+     * ANGLE biasanya berupa APK terpisah (com.google.android.angle). Android 10-11
+     * tidak punya pemilihan per-aplikasi, jadi override bisa tidak berpengaruh.
+     */
+    fun angleStatus(ctx: Context): String {
+        val sdk = Build.VERSION.SDK_INT
+        val angleApk = runCatching {
+            ctx.packageManager.getPackageInfo("com.google.android.angle", 0)
+        }.isSuccess
+        val keys = runCatching {
+            Settings.Global.getString(ctx.contentResolver, "angle_gl_driver_all_angle") != null ||
+                Settings.Global.getString(ctx.contentResolver, K_PKGS) != null
+        }.getOrDefault(false)
+        return when {
+            sdk >= 31 && angleApk ->
+                "didukung — driver ANGLE terpasang (com.google.android.angle), Android $sdk."
+            sdk >= 31 ->
+                "Android $sdk mendukung override ANGLE; kalau driver ANGLE tidak terpasang, game tetap memakai driver bawaan (tanpa efek)."
+            keys ->
+                "kunci ANGLE ada di Android $sdk — override dicoba, hasil tergantung dukungan vendor."
+            else ->
+                "Android $sdk tanpa mekanisme ANGLE — override kemungkinan tidak berpengaruh di perangkat ini."
+        }
+    }
+
     fun apply(ctx: Context, pkg: String, level: Int, sharp: Boolean, distance: Boolean): ApplyResult {
         val prefs = Prefs(ctx)
         val features = buildFeatures(level, sharp, distance)
@@ -139,6 +167,7 @@ object TextureController {
         log.append("pkgs    : ").append(next.pkgs.joinToString(",")).append('\n')
         log.append("values  : ").append(next.values.joinToString(",")).append('\n')
         log.append("features: ").append(next.feats.joinToString(",")).append('\n')
+        log.append("ANGLE   : ").append(angleStatus(ctx)).append('\n')
 
         val mode = Shell.mode(ctx)
         if (mode == Shell.Mode.NONE) {

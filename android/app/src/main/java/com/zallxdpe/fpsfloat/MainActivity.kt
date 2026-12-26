@@ -608,7 +608,7 @@ class MainActivity : AppCompatActivity() {
             if (!seen.add(ai.packageName)) continue
             val label = runCatching { ri.loadLabel(pm).toString() }.getOrDefault(ai.packageName)
             val icon: Drawable? = runCatching { ri.loadIcon(pm) }.getOrNull()
-            val isGame = (ai.flags and ApplicationInfo.FLAG_GAME) != 0
+            val isGame = ai.category == ApplicationInfo.CATEGORY_GAME
             list.add(AppEntry(ai.packageName, label, icon, isGame))
         }
         return list.sortedWith(
@@ -624,7 +624,7 @@ class MainActivity : AppCompatActivity() {
         val ai = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return null
         val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(pkg)
         val icon: Drawable? = runCatching { pm.getApplicationIcon(ai) }.getOrNull()
-        return AppEntry(pkg, label, icon, (ai.flags and ApplicationInfo.FLAG_GAME) != 0)
+        return AppEntry(pkg, label, icon, ai.category == ApplicationInfo.CATEGORY_GAME)
     }
 
     private fun versionName(): String = runCatching {

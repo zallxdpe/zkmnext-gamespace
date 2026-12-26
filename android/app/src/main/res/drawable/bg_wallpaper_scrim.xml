@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wallpaper (bitmap) + tirai gelap supaya teks tetap terbaca (kontras >= 4.5:1). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <bitmap
+            android:src="@drawable/bg_wallpaper"
+            android:gravity="fill" />
+    </item>
+    <item>
+        <color android:color="#A60D1112" />
+    </item>
+</layer-list>
